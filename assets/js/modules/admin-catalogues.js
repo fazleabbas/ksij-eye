@@ -95,9 +95,13 @@ function catRenderTable() {
     document.getElementById('cat-count').textContent = `${rows.length} surger${rows.length === 1 ? 'y or procedure' : 'ies and procedures'}`;
     return;
   }
+  // The full ICD-10 list has some 14,000 codes: draw the first few hundred and let the search narrow it.
+  const LIMIT = 300;
+  const shown = rows.slice(0, LIMIT);
   if (!rows.length) admTableMessage('cat-tbody', columns, 'No entries match.');
-  else document.getElementById('cat-tbody').innerHTML = rows.map(r => `<tr>${cells(r)}<td>${status(r.is_active)}</td><td>${edit(r.id)}</td></tr>`).join('');
-  document.getElementById('cat-count').textContent = `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`;
+  else document.getElementById('cat-tbody').innerHTML = shown.map(r => `<tr>${cells(r)}<td>${status(r.is_active)}</td><td>${edit(r.id)}</td></tr>`).join('')
+    + (rows.length > LIMIT ? `<tr><td colspan="${columns}" class="muted-note" style="text-align:center">Showing the first ${LIMIT} of ${rows.length.toLocaleString()} — search by code or words to find others.</td></tr>` : '');
+  document.getElementById('cat-count').textContent = `${rows.length.toLocaleString()} entr${rows.length === 1 ? 'y' : 'ies'}`;
 }
 
 function catField(label, html, required = false) {

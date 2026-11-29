@@ -45,7 +45,8 @@ async function newVisit(patient) {
   return visit;
 }
 const options = await get('clinical/options');
-const icd = options.icd10[0];
+const icdCodes = (await get('clinical/icd10')).codes;
+const icd = icdCodes[0];
 const test = options.investigation_items[0];
 const done = extra => ({ provisional_icd_ids: [icd.id], refractions: { final: { sph_right: -0.5 } }, ...extra });
 const rightBio = {

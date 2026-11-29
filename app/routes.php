@@ -127,6 +127,7 @@ return static function (Router $r): void {
 
     // Clinical — shared
     $r->add('GET', '/clinical/options',               [ClinicalController::class, 'options'], Router::AUTH);
+    $r->add('GET', '/clinical/icd10',                 [ClinicalController::class, 'icdSearch'], Router::AUTH);
     $r->add('GET', '/clinical/patients/{id}/history', [ClinicalController::class, 'history'], Router::AUTH);
     // Test results for doctors: opened from the consultation, patient history and the bell (polled)
     $r->add('GET', '/clinical/results/unseen',         [ClinicalController::class, 'unseenResults'], 'ophthalmology.results.view', touch: false);

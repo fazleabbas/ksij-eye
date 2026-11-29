@@ -6,7 +6,7 @@ import * as api from './lib/api.mjs';
 const SHOTS = 'C:/xampp82/htdocs/ksij_eye/tests/shots';
 const run = String(Date.now()).slice(-6);
 await api.signIn();
-const icd = (await api.get('clinical/options')).icd10[0];
+const icd = (await api.get('clinical/icd10')).codes[0];
 const [lensA, lensB] = (await api.get('optical/options')).lenses;
 const payBill = async billId => api.post(`bills/${billId}/pay`, { method: 'cash', row_version: Number(api.sql(`SELECT row_version FROM bills WHERE id = ${billId}`)) });
 

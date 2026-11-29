@@ -7,7 +7,7 @@ import { signIn, get, post, put, check, equal, expectError, report, sql } from '
 await signIn();
 const run = String(Date.now()).slice(-6);
 let tail = 0;
-const icd = (await get('clinical/options')).icd10[0];
+const icd = (await get('clinical/icd10')).codes[0];
 
 async function account(role, prefix) {
   const username = `${prefix}${run}`;

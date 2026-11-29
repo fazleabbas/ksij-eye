@@ -32,7 +32,8 @@ const visit = (await api.post('visits', { patient_id: patient.id, visit_type: 'c
 const bill = await api.pendingBill(b => b.visit_no === visit.visit_no);
 await api.post(`bills/${bill.id}/pay`, { method: 'cash', row_version: bill.row_version });
 const options = await api.get('clinical/options');
-const icd = options.icd10[0];
+const icdCodes = (await api.get('clinical/icd10')).codes;
+const icd = icdCodes[0];
 await api.signIn(doctor.username, doctor.password);
 await api.post(`ophthalmology/visits/${visit.id}/claim`);
 await api.post(`ophthalmology/visits/${visit.id}/complete`, {

@@ -36,8 +36,8 @@ const OPH_FORM = {
   prepare(opts) {
     if (this.prepared) return;
     document.getElementById('cl-frequencies').innerHTML = opts.frequencies.map(f => `<option value="${KSI.esc(f)}">`).join('');
-    clChipsInit('oph-dx-provisional', { container: 'oph-dx-provisional', field: 'provisional_icd_ids', placeholder: '— Add ICD-10 diagnosis —', items: clIcdItems, stage: 'ophthalmology' });
-    clChipsInit('oph-dx-final', { container: 'oph-dx-final', field: 'final_icd_ids', placeholder: '— Add ICD-10 diagnosis —', items: clIcdItems, stage: 'ophthalmology' });
+    clChipsInit('oph-dx-provisional', { container: 'oph-dx-provisional', field: 'provisional_icd_ids', placeholder: 'Search ICD-10 code or words', search: clIcdSearch, stage: 'ophthalmology' });
+    clChipsInit('oph-dx-final', { container: 'oph-dx-final', field: 'final_icd_ids', placeholder: 'Search ICD-10 code or words', search: clIcdSearch, stage: 'ophthalmology' });
     clRxInit('oph-rx', 'oph-rx', 'ophthalmology');
     OPH_DRAW.init(opts.diagram_colors);
     this.prepared = true;

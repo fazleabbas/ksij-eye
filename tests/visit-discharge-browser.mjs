@@ -7,7 +7,7 @@ import * as api from './lib/api.mjs';
 const SHOTS = 'C:/xampp82/htdocs/ksij_eye/tests/shots';
 const run = String(Date.now()).slice(-6);
 await api.signIn();
-const icd = (await api.get('clinical/options')).icd10[0];
+const icd = (await api.get('clinical/icd10')).codes[0];
 const test = (await api.get('clinical/options')).investigation_items[0];
 
 async function doctorVisit(lastName, tail) {

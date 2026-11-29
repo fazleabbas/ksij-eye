@@ -19,8 +19,8 @@ const OPTO_FORM = {
     if (this.prepared) return;
     clPrepareSelects(this.form(), opts);
     document.getElementById('cl-frequencies').innerHTML = opts.frequencies.map(f => `<option value="${KSI.esc(f)}">`).join('');
-    clChipsInit('op-dx-provisional', { container: 'op-dx-provisional', field: 'provisional_icd_ids', placeholder: '— Add ICD-10 diagnosis —', items: clIcdItems, stage: 'optometry' });
-    clChipsInit('op-dx-final', { container: 'op-dx-final', field: 'final_icd_ids', placeholder: '— Add ICD-10 diagnosis —', items: clIcdItems, stage: 'optometry' });
+    clChipsInit('op-dx-provisional', { container: 'op-dx-provisional', field: 'provisional_icd_ids', placeholder: 'Search ICD-10 code or words', search: clIcdSearch, stage: 'optometry' });
+    clChipsInit('op-dx-final', { container: 'op-dx-final', field: 'final_icd_ids', placeholder: 'Search ICD-10 code or words', search: clIcdSearch, stage: 'optometry' });
     clChipsInit('op-lens', {
       container: 'op-lens', field: 'lens_item_ids', placeholder: '— Add lens type —', stage: 'optometry',
       items: () => CL_OPTIONS.data.lens_items.map(l => ({ id: l.id, label: `${l.name} — ${uiMoney(l.price)}` })),

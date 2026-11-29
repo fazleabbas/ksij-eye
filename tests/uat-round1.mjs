@@ -53,7 +53,8 @@ await post(`bills/${bill.id}/pay`, { method: 'cash', row_version: bill.row_versi
 
 await post(`ophthalmology/visits/${visit.id}/claim`);
 const options = await get('clinical/options');
-const icdId = (options.icd10 || options.icd10_codes || [])[0]?.id;
+const icdCodes = (await get('clinical/icd10')).codes;
+const icdId = icdCodes[0]?.id;
 check('there are ICD-10 codes to diagnose with', !!icdId);
 
 const consultation = {

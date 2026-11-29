@@ -9,7 +9,7 @@ const run = String(Date.now()).slice(-6);
 await api.signIn();
 const options = await api.get('optical/options');
 const [lensA, lensB] = [options.lenses[0], options.lenses[1] || options.lenses[0]];
-const icd = (await api.get('clinical/options')).icd10[0];
+const icd = (await api.get('clinical/icd10')).codes[0];
 const patient = (await api.post('patients', {
   first_name: 'Screen', last_name: `Twin${run}`, gender: 'male', date_of_birth: '1958-03-03',
   phone: `25571${run}5`, address: 'Upanga, Dar es Salaam', kin_name: 'Mama Rehema', kin_relationship: 'Spouse', kin_phone: `25571${run}6`,

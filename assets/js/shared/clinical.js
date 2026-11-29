@@ -131,9 +131,10 @@ function clEyePair(right, left, unit = '') {
 }
 
 // ── Chips (ICD-10 diagnoses, lens items) ──
-/** items(): [{ id, label, group? }] available for selection. */
-function clChipsInit(id, { container, field, placeholder, items, stage, onChange }) {
-  CL_CHIPS[id] = { container, field, placeholder, items, stage, onChange, ids: [], labels: {}, disabled: false };
+/** items(): [{ id, label, group? }] available for selection, or search(text) → Promise of the same for a
+ *  type-to-search picker (used for ICD-10, whose full list is far too long for a dropdown). */
+function clChipsInit(id, { container, field, placeholder, items, search, stage, onChange }) {
+  CL_CHIPS[id] = { container, field, placeholder, items, search, stage, onChange, ids: [], labels: {}, disabled: false, results: [], call: 0 };
 }
 
 function clChipsSet(id, selected, disabled) {
@@ -151,6 +152,7 @@ function clChipsSet(id, selected, disabled) {
 function clChipsRender(id) {
   const chips = CL_CHIPS[id];
   const el = document.getElementById(chips.container);
+  if (chips.search) return clChipsRenderSearch(id, el);
   const available = chips.items().filter(item => !chips.ids.includes(item.id));
   const groups = {};
   available.forEach(item => (groups[item.group || ''] ||= []).push(item));
@@ -163,6 +165,90 @@ function clChipsRender(id) {
     <div class="ms-chip-wrap">${chips.ids.length
       ? chips.ids.map(value => `<span class="ms-chip">${KSI.esc(chips.labels[value] || value)}${chips.disabled ? '' : `<button type="button" title="Remove" onclick="clChipsRemove('${id}', ${value})">&times;</button>`}</span>`).join('')
       : '<span class="text-xs text-muted">None selected</span>'}</div>`;
+}
+
+function clChipsListHtml(id) {
+  const chips = CL_CHIPS[id];
+  return chips.ids.length
+    ? chips.ids.map(value => `<span class="ms-chip">${KSI.esc(chips.labels[value] || value)}${chips.disabled ? '' : `<button type="button" title="Remove" onclick="clChipsRemove('${id}', ${value})">&times;</button>`}</span>`).join('')
+    : '<span class="text-xs text-muted">None selected</span>';
+}
+
+function clChipsRenderSearch(id, el) {
+  const chips = CL_CHIPS[id];
+  el.innerHTML = `${chips.disabled ? '' : `<div class="cl-chip-search">
+      <input class="form-input" type="search" autocomplete="off" data-field="${KSI.esc(chips.field)}" placeholder="${KSI.esc(chips.placeholder)}"
+        oninput="clChipsSearch('${id}', this.value)" onfocus="clChipsSearch('${id}', this.value)" onkeydown="clChipsSearchKey('${id}', event)"
+        onblur="setTimeout(() => clChipsSearchClose('${id}'), 200)">
+      <div class="cl-chip-results" style="display:none"></div></div>`}
+    <div class="ms-chip-wrap">${clChipsListHtml(id)}</div>`;
+}
+
+function clChipsSearch(id, text) {
+  const chips = CL_CHIPS[id];
+  clearTimeout(chips.timer);
+  chips.results = [];       // until the new matches arrive, Enter must not pick from the old ones
+  clChipsRunSearch(id, text, text.trim() ? 200 : 0);
+}
+
+/** Resolves once the matches for this text are shown (or a newer search replaced it). */
+function clChipsRunSearch(id, text, delay) {
+  const chips = CL_CHIPS[id];
+  return new Promise(resolve => {
+    chips.timer = setTimeout(async () => {
+      const call = ++chips.call;
+      const box = document.querySelector(`#${chips.container} .cl-chip-results`);
+      if (!box) return resolve();
+      let items;
+      try {
+        items = await chips.search(text.trim());
+      } catch (error) {
+        if (call === chips.call) { box.style.display = ''; box.innerHTML = `<div class="muted-note" style="padding:10px 14px">${KSI.esc(error.message)}</div>`; }
+        return resolve();
+      }
+      if (call !== chips.call) return resolve();
+      chips.results = items.filter(item => !chips.ids.includes(item.id));
+      box.style.display = '';
+      box.innerHTML = chips.results.length
+        ? `<div class="search-results-list">${chips.results.map((item, i) => `<div class="search-result-item${i ? '' : ' active'}"
+            onmousedown="event.preventDefault(); clChipsPick('${id}', ${item.id})"><div><div class="sri-name">${KSI.esc(item.label)}</div>
+            ${item.group ? `<div class="sri-meta">${KSI.esc(item.group)}</div>` : ''}</div></div>`).join('')}</div>`
+        : `<div class="muted-note" style="padding:10px 14px">${text.trim() ? 'No code matches. Try a code such as H40, or other words.' : 'Type a code or words to search.'}</div>`;
+      resolve();
+    }, delay);
+  });
+}
+
+async function clChipsSearchKey(id, event) {
+  if (event.key === 'Escape') return clChipsSearchClose(id);
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  const chips = CL_CHIPS[id];
+  if (!chips.results.length) {
+    // Enter straight after typing: search now rather than wait for the pause.
+    clearTimeout(chips.timer);
+    await clChipsRunSearch(id, event.target.value, 0);
+  }
+  const first = chips.results[0];
+  if (first) clChipsPick(id, first.id);
+}
+
+function clChipsSearchClose(id) {
+  const box = document.querySelector(`#${CL_CHIPS[id].container} .cl-chip-results`);
+  if (box) box.style.display = 'none';
+}
+
+function clChipsPick(id, value) {
+  const chips = CL_CHIPS[id];
+  const item = chips.results.find(r => r.id === value);
+  if (!item || chips.ids.includes(value)) return;
+  chips.ids.push(value);
+  chips.labels[value] = item.label;
+  chips.results = [];
+  clChipsRender(id);
+  clMarkDirty(chips.stage);
+  chips.onChange?.();
+  document.querySelector(`#${chips.container} .cl-chip-search input`)?.focus();
 }
 
 function clChipsAdd(id, select) {
@@ -186,8 +272,9 @@ function clChipsRemove(id, value) {
   chips.onChange?.();
 }
 
-function clIcdItems() {
-  return (CL_OPTIONS.data?.icd10 || []).map(c => ({ id: c.id, label: `${c.code} — ${c.description}`, group: c.category || 'Other' }));
+async function clIcdSearch(text) {
+  const { codes } = await KSI.get('clinical/icd10', { q: text });
+  return codes.map(c => ({ id: c.id, label: `${c.code} — ${c.description}`, group: c.category || '' }));
 }
 
 function clIcdSelected(codes) {

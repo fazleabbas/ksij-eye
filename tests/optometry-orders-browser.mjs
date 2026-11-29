@@ -24,7 +24,7 @@ const visit = (await api.post('visits', { patient_id: patient.id, visit_type: 'c
 const bill = await api.pendingBill(b => b.visit_no === visit.visit_no);
 await api.post(`bills/${bill.id}/pay`, { method: 'cash', row_version: bill.row_version });
 const found = (await api.get('patients?' + new URLSearchParams({ search: patient.reg_no }))).patients.find(p => p.id === patient.id);
-const icd = (await api.get('clinical/options')).icd10[0];
+const icd = (await api.get('clinical/icd10')).codes[0];
 
 await launch(9473);
 

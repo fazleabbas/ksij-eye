@@ -44,8 +44,6 @@ final class ClinicalController
             'follow_up_reasons' => ClinicalCatalog::lookupValues('follow_up_reason'),
             'frequencies' => ClinicalCatalog::lookupValues('drug_frequency'),
             'rx_labels' => ClinicalCatalog::lookupValues('rx_label'),
-            'icd10' => array_map(static fn (array $r) => ['id' => (int) $r['id'], 'code' => $r['code'], 'description' => $r['description'], 'category' => $r['category']],
-                Database::all('SELECT id, code, description, category FROM icd10_codes WHERE is_active = 1 ORDER BY sort_order, code')),
             'drugs' => array_map(static fn (array $r) => [
                 'id' => (int) $r['id'], 'name' => $r['name'], 'category' => $r['category'], 'dosage_form' => $r['dosage_form'],
                 'default_dose' => $r['default_dose'], 'default_frequency' => $r['default_frequency'], 'default_duration' => $r['default_duration'],
@@ -63,6 +61,41 @@ final class ClinicalController
                 'view_files' => $ctx->can('patients.files.view'),
             ],
         ];
+    }
+
+    /**
+     * ICD-10 codes for the diagnosis picker. The full list is too long to send with the options, so the
+     * picker searches as the clinician types: by code ("H40", "h401" for H40.1) or by words of the
+     * description, every word having to match. With nothing typed it offers the clinic's own short list.
+     */
+    public function icdSearch(Request $request): array
+    {
+        Auth::requireAny('triage.view', 'optometry.view', 'ophthalmology.view', 'theatre.booking.view');
+        $q = trim(preg_replace('/\s+/', ' ', mb_substr($request->query('q'), 0, 80)));
+        $select = 'SELECT id, code, description, category FROM icd10_codes WHERE is_active = 1';
+        if ($q === '') {
+            $rows = Database::all("$select AND sort_order < 30000 ORDER BY sort_order, code LIMIT 60");
+        } else {
+            $code = strtoupper($q);
+            if (preg_match('/^([A-Z][0-9]{2})([0-9A-Z]{1,4})$/', $code, $m)) {
+                $code = "$m[1].$m[2]";
+            }
+            $like = static fn (string $s): string => addcslashes($s, '%_\\');
+            $params = ['exact' => $code, 'prefix' => $like($code) . '%', 'prefix2' => $like($code) . '%'];
+            $words = [];
+            foreach (array_slice(explode(' ', $q), 0, 6) as $i => $word) {
+                $words[] = "description LIKE :w$i";
+                $params["w$i"] = '%' . $like($word) . '%';
+            }
+            $rows = Database::all(
+                "$select AND (code LIKE :prefix OR (" . implode(' AND ', $words) . "))
+                 ORDER BY code = :exact DESC, code LIKE :prefix2 DESC, sort_order < 30000 DESC, code LIMIT 40",
+                $params
+            );
+        }
+        return ['codes' => array_map(static fn (array $r) => [
+            'id' => (int) $r['id'], 'code' => $r['code'], 'description' => $r['description'], 'category' => $r['category'],
+        ], $rows)];
     }
 
     /** Completed clinical records of earlier visits, plus orders, for the history panel. */

@@ -99,7 +99,7 @@ const visit = (await post('visits', {
 await payBill((await pendingBill(b => b.visit_no === visit.visit_no)).bill_no);
 sql(`UPDATE visits SET status = 'waiting_optometry' WHERE id = ${visit.id}`);
 await post(`optometry/visits/${visit.id}/claim`);
-const icd = (await get('clinical/options')).icd10[0];
+const icd = (await get('clinical/icd10')).codes[0];
 await post(`optometry/visits/${visit.id}/complete`, {
   refer_optical: true, lens_item_ids: [lens.id], provisional_icd_ids: [icd.id],
   refractions: { final: { sph_right: -1.25, sph_left: -1.0 } },

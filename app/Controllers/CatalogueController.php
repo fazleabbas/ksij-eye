@@ -55,7 +55,7 @@ final class CatalogueController
         $this->assertFree('icd10_codes', 'code', $v['code']);
         $id = Database::insert(
             'INSERT INTO icd10_codes (code, description, category, sort_order, created_at, created_by)
-             VALUES (:c, :d, :cat, (SELECT COALESCE(MAX(x.sort_order), 0) + 10 FROM icd10_codes x), UTC_TIMESTAMP(3), :by)',
+             VALUES (:c, :d, :cat, (SELECT LEAST(COALESCE(MAX(x.sort_order), 0) + 10, 29990) FROM icd10_codes x WHERE x.sort_order < 30000), UTC_TIMESTAMP(3), :by)',
             ['c' => $v['code'], 'd' => $v['description'], 'cat' => $v['category'], 'by' => Auth::require()->userId]
         );
         Audit::log('settings', 'icd10.created', "Added ICD-10 code {$v['code']}", 'icd10_code', $id);

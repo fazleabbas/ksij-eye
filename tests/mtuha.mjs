@@ -22,7 +22,8 @@ async function doctorVisit(lastName, phoneTail, dateOfBirth = '1970-06-15') {
 }
 
 const options = await get('clinical/options');
-const icd = (options.icd10 || options.icd10_codes || [])[0];
+const icdCodes = (await get('clinical/icd10')).codes;
+const icd = icdCodes[0];
 const abnormal = options.exam_sections.flatMap(s => s.findings).find(f => !f.is_normal);
 const consultation = {
   clinical_notes: 'Advised to return if pain increases.',
@@ -106,7 +107,7 @@ check('and an Optical column', mainAgain.columns.some(c => c.key === 'optical'))
 check('searching by date finds the day', (await run3('mtuha_main', { search: today })).rows.length === mainAgain.rows.length);
 
 // ─── Pediatric and Glaucoma reports ───────────────────────────────────────
-const glaucomaCode = (options.icd10 || options.icd10_codes || []).find(c => /^H40/.test(c.code));
+const glaucomaCode = icdCodes.find(c => /^H40/.test(c.code));
 const child = await doctorVisit(`Child${run}`, '3', `${Number(today.slice(0, 4)) - 9}-02-01`);
 await post(`ophthalmology/visits/${child.visit.id}/complete`, {
   ...consultation, provisional_icd_ids: [(glaucomaCode || icd).id], final_icd_ids: [(glaucomaCode || icd).id],

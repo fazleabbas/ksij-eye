@@ -50,7 +50,8 @@ async function reportTest(bookingId, text) {
   await put(`diagnostics/bookings/${bookingId}/report`, { reporting_user_id: admin.id, result: text, comments: 'Repeat in 6 months' });
 }
 const options = await get('clinical/options');
-const icd = options.icd10[0];
+const icdCodes = (await get('clinical/icd10')).codes;
+const icd = icdCodes[0];
 const test = options.investigation_items[0];
 
 // ─── The doctor requests a test; Diagnostics reports it ───────────────────

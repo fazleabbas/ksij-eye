@@ -73,7 +73,7 @@ equal('the history and the referral are sent with the form', collected, { h: 'Ca
 await shot('ophthalmology-sections', SHOTS);
 
 // Complete it through the API (diagnosis chips are covered elsewhere), then reopen on screen.
-const icd = (await api.get('clinical/options')).icd10[0];
+const icd = (await api.get('clinical/icd10')).codes[0];
 await api.post(`ophthalmology/visits/${visit.id}/complete`, {
   provisional_icd_ids: [icd.id], final_icd_ids: [icd.id], clinical_history: 'Cannot see the board at school', refer_optometry: true,
 });

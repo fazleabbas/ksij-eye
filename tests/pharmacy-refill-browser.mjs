@@ -6,6 +6,7 @@ const SHOTS = 'C:/xampp82/htdocs/ksij_eye/tests/shots';
 const run = String(Date.now()).slice(-6);
 await api.signIn();
 const options = await api.get('clinical/options');
+const icdCodes = (await api.get('clinical/icd10')).codes;
 const drug = options.drugs[4];
 api.sql(`UPDATE drugs SET unit_price = 2500 WHERE id = ${drug.id}`);
 await api.post(`pharmacy/stock/${drug.id}`, { change: 20, reason: 'received', note: 'Stock for the refill screen test' });
@@ -19,7 +20,7 @@ const visit = (await api.post('visits', { patient_id: patient.id, visit_type: 'c
 await payBill(api.sql(`SELECT id FROM bills WHERE visit_id = ${visit.id} AND status = 'pending'`));
 await api.post(`ophthalmology/visits/${visit.id}/claim`);
 await api.post(`ophthalmology/visits/${visit.id}/complete`, {
-  provisional_icd_ids: [options.icd10[0].id], final_icd_ids: [options.icd10[0].id],
+  provisional_icd_ids: [icdCodes[0].id], final_icd_ids: [icdCodes[0].id],
   prescription: { items: [{ drug_id: drug.id, quantity: 2, dose: '1 drop', frequency: 'TDS', duration: '2 weeks' }] },
 });
 const orderId = (await api.get('pharmacy/orders?scope=queue')).orders.find(o => o.customer.patient_id === patient.id).id;

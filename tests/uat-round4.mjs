@@ -21,7 +21,8 @@ async function pay(visit) {
 }
 const status = visitId => sql(`SELECT status FROM visits WHERE id = ${visitId}`);
 const options = await get('clinical/options');
-const icd = options.icd10[0];
+const icdCodes = (await get('clinical/icd10')).codes;
+const icd = icdCodes[0];
 const doctorDone = { provisional_icd_ids: [icd.id], final_icd_ids: [icd.id] };
 const optometryDone = (extra = {}) => ({ provisional_icd_ids: [icd.id], refractions: { final: { sph_right: -1.25, sph_left: -1 } }, va_right: '6/9', ...extra });
 

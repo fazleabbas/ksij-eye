@@ -284,3 +284,11 @@ td .visit-id { white-space: nowrap; }
 /* Optical "Change lens": a clearly outlined button (the default secondary border is faint). */
 .btn.opt-lens-btn { border: 1.5px solid var(--teal); color: var(--teal); }
 .btn.opt-lens-btn:hover { background: var(--teal-muted); }
+
+/* ICD-10 diagnosis picker: type to search, matches drop down under the box. */
+.cl-chip-search { position: relative; }
+.cl-chip-search > .form-input { width: 100%; }
+.cl-chip-search .cl-chip-results { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 30; background: var(--white); border-radius: var(--radius-sm); box-shadow: 0 6px 18px rgba(15, 23, 42, .12); }
+.cl-chip-search .search-results-list { max-height: 280px; }
+.cl-chip-search .search-result-item { padding: 7px 12px; }
+.cl-chip-search .search-result-item.active { background: var(--teal-muted); }

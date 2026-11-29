@@ -43,6 +43,7 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `visit-discharge-browser.mjs` | The registration form keeps what was typed through a stray click, closing and changing screens (Start over clears it; nothing stored in the browser); End Visit and Re-admit from the visit window; the doctor's banner shows the re-admission |
 | `clinical-transfer.mjs` | To and fro between the doctor and Optometry: the optometrist refers back (the consultation reopens, its referral cleared), repeatedly; the doctor's queue lists patients with Optometry under their own filter and the doctor calls one over (one being seen there only with take-over; the optometry draft is kept) |
 | `clinical-transfer-browser.mjs` | The same on screen: the unlocked Ophthalmology box at Optometry, the At Optometry list, Call to Doctor, "Back from Optometry" |
+| `icd10-picker-browser.mjs` | The full ICD-10 list (about 14,000 codes): the diagnosis box searches by code (also typed without the dot) or words, offers the short list before typing, skips codes already chosen; the Settings table draws 300 and searches all |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 
 The earlier per-phase suites (diagnostics, optical, pharmacy, theatre, stores,

@@ -6,7 +6,7 @@ import * as api from './lib/api.mjs';
 const SHOTS = 'C:/xampp82/htdocs/ksij_eye/tests/shots';
 const run = String(Date.now()).slice(-6);
 await api.signIn();
-const icd = (await api.get('clinical/options')).icd10[0];
+const icd = (await api.get('clinical/icd10')).codes[0];
 const patient = (await api.post('patients', {
   first_name: 'Screen', last_name: `Fro${run}`, gender: 'male', date_of_birth: '1972-02-02',
   phone: `25574${run}1`, address: 'Mikocheni', kin_name: 'Bi Asha', kin_relationship: 'Spouse', kin_phone: `25574${run}2`,

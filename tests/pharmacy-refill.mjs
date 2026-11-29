@@ -5,7 +5,8 @@ import { signIn, get, post, check, equal, expectError, report, sql } from './lib
 await signIn();
 const run = String(Date.now()).slice(-6);
 const options = await get('clinical/options');
-const icd = options.icd10[0];
+const icdCodes = (await get('clinical/icd10')).codes;
+const icd = icdCodes[0];
 const drug = options.drugs[3];
 sql(`UPDATE drugs SET unit_price = 3000 WHERE id = ${drug.id}`);
 await post(`pharmacy/stock/${drug.id}`, { change: 40, reason: 'received', note: 'Stock for the refill test' });

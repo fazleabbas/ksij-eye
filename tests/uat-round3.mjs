@@ -73,7 +73,8 @@ async function doctorVisit(lastName, tail) {
   return { patient: p, visit: v };
 }
 const options = await get('clinical/options');
-const icd = options.icd10[0];
+const icdCodes = (await get('clinical/icd10')).codes;
+const icd = icdCodes[0];
 const surgeryItem = options.surgery_items.find(i => i.category === 'surgery');
 const procedureItem = options.surgery_items.find(i => i.category === 'procedure');
 const drug = options.drugs[0];

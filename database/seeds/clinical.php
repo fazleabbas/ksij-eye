@@ -11,7 +11,10 @@ return static function (PDO $pdo, bool $fresh = true): void {
     $isEmpty = static fn (string $table): bool => (int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn() === 0;
 
     // ── ICD-10 codes (code, description, category) ────────────────────────
-    if ($isEmpty('icd10_codes')) {
+    // The clinic's short list, offered before the clinician types. Migration 033 loads the full list
+    // (sort_order 30000) first, so on a new install these take over their rows; once any short-list
+    // entry exists the list is the clinic's and is left alone.
+    if ((int) $pdo->query('SELECT COUNT(*) FROM icd10_codes WHERE sort_order < 30000')->fetchColumn() === 0) {
         $codes = [
             ['H10.0', 'Mucopurulent conjunctivitis', 'Conjunctiva'],
             ['H10.1', 'Acute atopic conjunctivitis', 'Conjunctiva'],
@@ -49,7 +52,8 @@ return static function (PDO $pdo, bool $fresh = true): void {
             ['H53.2', 'Diplopia', 'Strabismus / binocular'],
             ['H57.9', 'Disorder of eye and adnexa, unspecified', 'Other'],
         ];
-        $stmt = $pdo->prepare('INSERT INTO icd10_codes (code, description, category, sort_order, created_at) VALUES (:c, :d, :cat, :s, UTC_TIMESTAMP(3))');
+        $stmt = $pdo->prepare('INSERT INTO icd10_codes (code, description, category, sort_order, created_at) VALUES (:c, :d, :cat, :s, UTC_TIMESTAMP(3))
+                               ON DUPLICATE KEY UPDATE description = VALUES(description), category = VALUES(category), sort_order = VALUES(sort_order)');
         foreach ($codes as $i => [$code, $description, $category]) {
             $stmt->execute(['c' => $code, 'd' => $description, 'cat' => $category, 's' => ($i + 1) * 10]);
         }

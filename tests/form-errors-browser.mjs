@@ -16,7 +16,7 @@ await evaluate(`OPTO.select(${visit.id})`).catch(e => console.log('sel', e.messa
 await sleep(2500);
 await evaluate(`document.getElementById('op-complete-btn')?.click() ?? 'nobtn'`).catch(e => console.log(e.message));
 await sleep(2500);
-const state = await evaluate(`({ win: window.scrollY, html: document.documentElement.scrollTop, focused: document.activeElement.classList.contains('ss-display') && document.activeElement.classList.contains('is-invalid'),
+const state = await evaluate(`({ win: window.scrollY, html: document.documentElement.scrollTop, focused: document.activeElement.classList.contains('is-invalid') && (document.activeElement.classList.contains('ss-display') || document.activeElement.dataset.field === 'provisional_icd_ids'),
   visible: (() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })() })`);
 check('the page itself does not scroll away', state.win === 0 && state.html === 0, JSON.stringify(state));
 check('the cursor goes to the visible box of the field with the error', state.focused);
