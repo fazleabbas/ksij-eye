@@ -53,7 +53,8 @@ final class ClinicalService
         $entered = $withOptometry ? [...$def['waiting'], 'waiting_optometry'] : $def['waiting'];
         [$waitingIn, $params] = Database::in('w', $entered);
         [$enteredIn, $enteredParams] = Database::in('e', $entered);
-        $params += $enteredParams + ['stage' => $stage];
+        [$noteIn, $noteParams] = Database::in('n', $entered);
+        $params += $enteredParams + $noteParams + ['stage' => $stage];
         $where = ["(v.status IN ($waitingIn) OR (v.status = 'in_progress' AND v.clinical_stage = :stage)"
             . ($withOptometry ? " OR (v.status = 'in_progress' AND v.clinical_stage = 'optometry')" : '') . ')'];
         foreach (['from' => '>=', 'to' => '<='] as $key => $operator) {
@@ -74,6 +75,8 @@ final class ClinicalService
                     TRIM(CONCAT_WS(' ', au.first_name, au.last_name)) AS attending_name,
                     r.status AS record_status,
                     (SELECT MAX(h.changed_at) FROM visit_status_history h WHERE h.visit_id = v.id AND h.to_status IN ($enteredIn)) AS queued_at,
+                    (SELECT h.note FROM visit_status_history h WHERE h.visit_id = v.id AND h.to_status IN ($noteIn)
+                      ORDER BY h.changed_at DESC, h.id DESC LIMIT 1) AS queued_note,
                     EXISTS (SELECT 1 FROM triage_assessments t WHERE t.visit_id = v.id AND t.status = 'completed') AS triaged,
                     EXISTS (SELECT 1 FROM optometry_assessments o WHERE o.visit_id = v.id AND o.status = 'completed') AS optometry_done,
                     EXISTS (SELECT 1 FROM ophthalmology_consultations c WHERE c.visit_id = v.id AND c.status = 'completed' AND c.refer_optometry = 1) AS doctor_referred
@@ -89,7 +92,9 @@ final class ClinicalService
 
         $items = array_map(static function (array $r) use ($stage, $ctx, $withOptometry): array {
             $source = 'Reception';
-            if ($stage === 'optometry' && (int) $r['doctor_referred'] === 1) {
+            if ($stage === 'ophthalmology' && str_starts_with((string) $r['queued_note'], InvestigationReview::NOTE_PREFIX)) {
+                $source = 'Investigation';
+            } elseif ($stage === 'optometry' && (int) $r['doctor_referred'] === 1) {
                 $source = 'Doctor';
             } elseif ($stage === 'ophthalmology' && (int) $r['optometry_done'] === 1) {
                 $source = 'Optometry';

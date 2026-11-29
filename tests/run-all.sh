@@ -54,6 +54,7 @@ run "visit discharge api"  node visit-discharge.mjs
 run "visit discharge browser" node visit-discharge-browser.mjs
 run "clinical transfer api" node clinical-transfer.mjs
 run "clinical transfer browser" node clinical-transfer-browser.mjs
+run "investigation review" node investigation-review.mjs
 run "icd-10 picker browser" node icd10-picker-browser.mjs
 run "requisition store edit" node requisition-store-edit.mjs
 run "requisition store edit browser" node requisition-store-edit-browser.mjs

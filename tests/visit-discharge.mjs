@@ -49,8 +49,13 @@ await post(`diagnostics/bookings/${bookingId}/check-in`, { no_charge: false });
 await payDiagnostic(bookingId);
 equal('checked in and paid is not yet done', status(withTest.visit.id), 'awaiting_services');
 await put(`diagnostics/bookings/${bookingId}/report`, { reporting_user_id: admin.id, result: 'Normal fields.', comments: '' });
-equal('once the test is reported the visit is discharged', status(withTest.visit.id), 'completed');
-check('…with the reason in the history', /reported . discharged/.test(lastNote(withTest.visit.id)), lastNote(withTest.visit.id));
+// The patient then goes back to the doctor to review the result (investigation-review.mjs).
+equal('once the test is reported the patient goes back to the doctor', status(withTest.visit.id), 'waiting_ophthalmology');
+await post(`ophthalmology/visits/${withTest.visit.id}/claim`);
+const reviewWs = await get(`ophthalmology/visits/${withTest.visit.id}`);
+await consult(withTest.visit.id, { row_version: reviewWs.record.row_version });
+equal('the doctor completes the review: discharged', status(withTest.visit.id), 'completed');
+check('…with the reason in the history', /discharged/.test(lastNote(withTest.visit.id)), lastNote(withTest.visit.id));
 
 const withRx = await doctorVisit('Medicine');
 await post(`ophthalmology/visits/${withRx.visit.id}/claim`);

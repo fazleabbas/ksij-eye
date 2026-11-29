@@ -44,7 +44,9 @@ equal('once paid, the visit waits for the investigation',
   sql(`SELECT status FROM visits WHERE id = ${visit.id}`), 'waiting_investigation');
 await payDiagnostic(bookingId);
 await put(`diagnostics/bookings/${bookingId}/report`, { reporting_user_id: me.id, result: 'Cup-disc ratio 0.6 left.', comments: '' });
-equal('reporting the test ends the visit', sql(`SELECT status FROM visits WHERE id = ${visit.id}`), 'completed');
+equal('reporting the test sends the patient to the doctor', sql(`SELECT status FROM visits WHERE id = ${visit.id}`), 'waiting_ophthalmology');
+// Out of the doctor's queue again: uat-round3-browser.mjs expects no "Round" patient waiting there.
+await post(`visits/${visit.id}/end`, { reason: 'Result reviewed elsewhere' });
 
 // Cancelling an unpaid investigation visit takes both bills and the Diagnostics entry with it.
 const dropped = (await post('visits', {

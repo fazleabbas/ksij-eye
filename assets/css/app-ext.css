@@ -273,6 +273,7 @@ td .visit-id { white-space: nowrap; }
 .oph-step:first-of-type { margin-top: 6px; }
 .oph-step-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 12px; }
 .oq-source.doctor { background: var(--amber-bg, #FEF3C7); color: #92400E; }
+.oq-source.investigation { background: #FCE7F3; color: #9D174D; }
 /* Doctor's queue: a patient who is with Optometry right now (can be called over). */
 .oq-source.at-optometry { background: #fff; color: #92400E; border: 1px dashed #D97706; }
 

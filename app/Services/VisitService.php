@@ -426,6 +426,33 @@ final class VisitService
         return $reopened;
     }
 
+    /**
+     * Sends a visit to the doctor's queue to review a test result (see InvestigationReview): from
+     * waiting for the test, waiting for other services, or discharged today. A completed doctor's
+     * record reopens as a draft so the doctor continues it.
+     */
+    public static function sendToDoctor(int $visitId, string $from, int $userId, string $note): bool
+    {
+        $updated = Database::execute(
+            "UPDATE visits SET status = 'waiting_ophthalmology', clinical_stage = NULL, attending_user_id = NULL, attending_since = NULL,
+                    completed_at = NULL, ended_by = NULL, end_reason_enc = NULL, updated_at = UTC_TIMESTAMP(3), updated_by = :by,
+                    row_version = row_version + 1
+              WHERE id = :id AND status = :from",
+            ['by' => $userId, 'id' => $visitId, 'from' => $from]
+        );
+        if ($updated === 0) {
+            throw HttpException::conflict('stale_record', 'The visit changed meanwhile. Reload and try again.');
+        }
+        $reopened = Database::execute(
+            "UPDATE ophthalmology_consultations SET status = 'draft', reopened_at = UTC_TIMESTAMP(3), reopened_by = :by,
+                    updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1
+              WHERE visit_id = :v AND status = 'completed'",
+            ['by' => $userId, 'by2' => $userId, 'v' => $visitId]
+        ) > 0;
+        self::recordStatus($visitId, $from, 'waiting_ophthalmology', $userId, $note . ($reopened ? " (doctor's record reopened)" : ''));
+        return $reopened;
+    }
+
     public static function readmitDays(): int
     {
         return Settings::int('visits.readmit_days', 7);

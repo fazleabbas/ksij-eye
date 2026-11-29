@@ -404,19 +404,26 @@ final class DiagnosticService
                 ['id' => (int) $booking['request_id']]
             );
         }
-        VisitService::settle($booking['visit_id'] === null ? null : (int) $booking['visit_id'], $ctx->userId, "Investigation {$booking['booking_no']} cancelled");
+        // A test reported earlier today may now be the patient's last one: they go to the doctor.
+        if (InvestigationReview::afterTest($booking, $ctx->userId, false) === null) {
+            VisitService::settle($booking['visit_id'] === null ? null : (int) $booking['visit_id'], $ctx->userId, "Investigation {$booking['booking_no']} cancelled");
+        }
     }
 
     // ─── Report ──────────────────────────────────────────────────────────
 
     /**
-     * A patient sent from reception just for a test is done once it is reported: the visit is
-     * discharged (or waits, if another test is still booked for today). Any other visit waiting
-     * for its tests is discharged once the last is reported. An unpaid consultation bill stays
-     * open at the cashier.
+     * A reported investigation sends the patient to the doctor to review it (InvestigationReview).
+     * Laser therapy keeps the old rule: a patient sent from reception just for it is done once it
+     * is reported (discharged, or waiting if another test is still booked for today), and any other
+     * visit waiting for its tests is discharged once the last is reported. An unpaid consultation
+     * bill stays open at the cashier.
      */
     private static function endInvestigationVisit(array $booking, AuthContext $ctx): void
     {
+        if (InvestigationReview::afterTest($booking, $ctx->userId, true) !== null) {
+            return;
+        }
         if ($booking['visit_id'] === null) {
             return;
         }

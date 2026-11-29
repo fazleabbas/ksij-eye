@@ -98,8 +98,23 @@ final class BillingService
         if ($visitId === null) {
             return;
         }
-        $visit = Database::one('SELECT id, status, destination FROM visits WHERE id = :id FOR UPDATE', ['id' => $visitId]);
+        $visit = Database::one('SELECT id, patient_id, status, destination FROM visits WHERE id = :id FOR UPDATE', ['id' => $visitId]);
         if ($visit !== null && $visit['status'] === 'pending_payment') {
+            // Only the consultation bill lets the patient in: paying a reception test's own bill
+            // alone does not (the test itself goes ahead on its own bill).
+            $consultation = Database::value(
+                "SELECT status FROM bills WHERE visit_id = :v AND source_type = 'visit' ORDER BY id LIMIT 1",
+                ['v' => (int) $visit['id']]
+            );
+            if ($consultation !== null && $consultation !== false && !in_array($consultation, ['paid', 'partially_refunded', 'exempted'], true)) {
+                return;
+            }
+            // The test was reported before the consultation was paid: the patient goes on to the doctor.
+            if ($visit['destination'] === 'investigation' && InvestigationReview::readyAfterPayment((int) $visit['id'], (int) $visit['patient_id'])) {
+                VisitService::changeStatus((int) $visit['id'], 'pending_payment', 'waiting_ophthalmology', $userId,
+                    InvestigationReview::NOTE_PREFIX . " already reported — $note, sent to Ophthalmology for review");
+                return;
+            }
             VisitService::changeStatus((int) $visit['id'], 'pending_payment', VisitService::waitingStatus($visit['destination']), $userId, $note);
         }
     }
