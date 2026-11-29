@@ -304,3 +304,8 @@ td .visit-id { white-space: nowrap; }
 }
 .login-field .pw-toggle:hover, .login-field .pw-toggle:focus-visible { color: var(--teal); }
 .login-field .pw-toggle:focus-visible { outline: 2px solid var(--teal-muted); }
+
+/* Clinical queues: a patient who joined since the last refresh (until opened or the next manual load). */
+.tq-card.new-arrival { background: #EFF6FF; box-shadow: inset 3px 0 0 #3B82F6; animation: tq-arrive 1.2s ease-out 2; }
+.tq-card.new-arrival.active { background: #E0F9F7; }
+@keyframes tq-arrive { 0% { background: #BFDBFE; } 100% { background: #EFF6FF; } }

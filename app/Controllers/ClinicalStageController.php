@@ -68,6 +68,8 @@ abstract class ClinicalStageController
             default => static fn (array $i) => empty($i['at_optometry']),
         };
         $data['queue'] = array_values(array_filter($data['queue'], $keep));
+        // A screen left open overnight moves its "today" dates on to the new day.
+        $data['today'] = Format::localToday();
         return $data;
     }
 

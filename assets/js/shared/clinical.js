@@ -852,6 +852,13 @@ async function clSaveAddendum() {
 }
 
 // ── Queue + workspace controller ──
+const CL_QUEUE_REFRESH_MS = 15000;
+
+/** Administrators watch the clinical queues: opening a patient there does not take them. */
+function clIsAdmin() {
+  return (KSI.user?.roles || []).some(role => role.code === 'admin');
+}
+
 class ClinicalStage {
   /**
    * cfg: stage, prefix, label, global (the JS name used in onclick handlers), completeLabel,
@@ -880,6 +887,10 @@ class ClinicalStage {
         if (event.target.closest('.route-card, .routing-opt')) clSyncCards(this.el('form'));
       });
       document.querySelector(`#${this.p}-q-tabs [data-view="recent"]`).style.display = KSI.can(`${this.stage}.record`) ? '' : 'none';
+      // Back on this tab after a while: show who arrived meanwhile straight away.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.isOpen() && this.state.view === 'queue') this.loadQueue(true);
+      });
     }
     try {
       const opts = await clOptions();
@@ -889,6 +900,7 @@ class ClinicalStage {
         this.state.datesSet = true;
         this.el('q-from').value = opts.today;
         this.el('q-to').value = opts.today;
+        this.state.today = opts.today;
       }
     } catch (error) {
       showToast('Cannot load clinical lists', error.message, 'error');
@@ -897,12 +909,16 @@ class ClinicalStage {
     this.setView(this.state.view);
     clearInterval(this.state.timer);
     this.state.timer = setInterval(() => {
-      if (document.getElementById(`module-${this.stage}`).classList.contains('hidden')) {
+      if (!this.isOpen()) {
         clearInterval(this.state.timer);
         return;
       }
       if (this.state.view === 'queue') this.loadQueue(true);
-    }, 30000);
+    }, CL_QUEUE_REFRESH_MS);
+  }
+
+  isOpen() {
+    return !document.getElementById(`module-${this.stage}`).classList.contains('hidden');
   }
 
   setView(view) {
@@ -926,6 +942,24 @@ class ClinicalStage {
         search: this.el('q-search').value.trim(), from: this.el('q-from').value, to: this.el('q-to').value, filter: this.state.filter,
       }, { trackActivity: false });
       if (this.state.view !== 'queue') return;
+      // Left open overnight on today's dates: move on to the new day.
+      const from = this.el('q-from'), to = this.el('q-to');
+      if (data.today && this.state.today && data.today !== this.state.today && from.value === this.state.today && to.value === this.state.today) {
+        from.value = to.value = this.state.today = data.today;
+        return this.loadQueue(background);
+      }
+      this.state.today = data.today || this.state.today;
+      // Patients who joined since the last refresh are announced and highlighted.
+      const waitingIds = data.queue.filter(i => !i.at_optometry && !i.attending).map(i => i.visit_id);
+      const arrived = background && this.state.waitingIds
+        ? data.queue.filter(i => waitingIds.includes(i.visit_id) && !this.state.waitingIds.has(i.visit_id)) : [];
+      this.state.waitingIds = new Set(waitingIds);
+      this.state.newIds = new Set([...(background ? this.state.newIds || [] : []), ...arrived.map(i => i.visit_id)]
+        .filter(id => waitingIds.includes(id)));
+      if (arrived.length) {
+        const names = arrived.slice(0, 3).map(i => i.patient.full_name).join(', ') + (arrived.length > 3 ? ` and ${arrived.length - 3} more` : '');
+        showToast(arrived.length === 1 ? `New patient for ${this.label}` : `${arrived.length} new patients for ${this.label}`, names, 'info');
+      }
       this.state.queue = data.queue;
       const c = data.counts;
       const stats = [['all', 'Total', c.total], ['emergency', 'Emergency', c.emergency], ['draft', 'Drafts', c.drafts], ['mine', 'Mine', c.mine]];
@@ -952,6 +986,7 @@ class ClinicalStage {
     if (item.is_emergency) classes.push('emergency');
     else if (item.has_draft) classes.push('draft');
     if (item.visit_id === this.state.visitId) classes.push('active');
+    if (this.state.newIds?.has(item.visit_id)) classes.push('new-arrival');
     const badge = item.is_emergency ? '<div class="tq-card-badge emergency">● Emergency</div>'
       : item.has_draft ? '<div class="tq-card-badge draft">● Draft saved</div>' : '';
     const attending = item.attending
@@ -1002,8 +1037,11 @@ class ClinicalStage {
     if (this.state.dirty && this.state.visitId && this.state.visitId !== visitId
       && !confirm('You have unsaved changes for the current patient. Discard them?')) return;
     const item = this.state.queue.find(q => q.visit_id === visitId);
+    this.state.newIds?.delete(visitId);
     // A patient with Optometry opens to read; the doctor calls them over on purpose (callOver).
-    const claim = !fromRecent && KSI.can(`${this.stage}.record`) && item && !item.at_optometry && (!item.attending || item.is_mine);
+    // An administrator looking over the queue opens patients to read; they start seeing one on purpose (start).
+    const claim = !fromRecent && KSI.can(`${this.stage}.record`) && item && !item.at_optometry
+      && (item.is_mine || (!item.attending && !clIsAdmin()));
     try {
       const ws = claim ? await KSI.post(`${this.stage}/visits/${visitId}/claim`, {}) : await KSI.get(`${this.stage}/visits/${visitId}`);
       this.showWorkspace(ws);
@@ -1061,6 +1099,11 @@ class ClinicalStage {
     if (v.status === 'in_progress' && v.clinical_stage === this.stage && v.attending && !v.is_mine) {
       return `<div class="cl-mode read"><span><strong>${KSI.esc(v.attending.name)}</strong> has been seeing this patient since ${KSI.fmtDateTime(v.attending.since)}.</span>
         ${KSI.can(`${this.stage}.record`) ? `<button type="button" class="btn btn-secondary btn-sm" onclick="${g}.takeOver()">Take over</button>` : ''}</div>`;
+    }
+    const waiting = this.state.queue.find(q => q.visit_id === v.id && !q.attending && !q.at_optometry);
+    if (waiting && KSI.can(`${this.stage}.record`)) {
+      return `<div class="cl-mode read"><span><strong>Viewing only.</strong> This patient is waiting for ${KSI.esc(this.label)}; opening the record does not take them from the queue.</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="${g}.start()">See this patient</button></div>`;
     }
     return `<div class="cl-mode read"><span>Read only.</span></div>`;
   }
@@ -1124,6 +1167,19 @@ class ClinicalStage {
     } catch (error) {
       showToast('Not returned to queue', error.message, 'error');
     }
+  }
+
+  /** Administrator: start seeing a patient opened from the queue to view. */
+  async start() {
+    const ws = this.state.ws;
+    if (!ws) return;
+    try {
+      this.showWorkspace(await KSI.post(`${this.stage}/visits/${ws.visit.id}/claim`, {}));
+    } catch (error) {
+      showToast('Cannot start', error.message, 'error');
+      this.reload();
+    }
+    this.loadQueue(true);
   }
 
   async takeOver() {
