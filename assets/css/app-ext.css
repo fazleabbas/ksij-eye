@@ -293,3 +293,14 @@ td .visit-id { white-space: nowrap; }
 .cl-chip-search .search-results-list { max-height: 280px; }
 .cl-chip-search .search-result-item { padding: 7px 12px; }
 .cl-chip-search .search-result-item.active { background: var(--teal-muted); }
+
+/* Show / hide password on the sign-in page */
+.login-field .pw-wrap { position: relative; }
+.login-field .pw-wrap input { padding-right: 42px; }
+.login-field .pw-toggle {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--text-3); cursor: pointer; border-radius: var(--radius-sm);
+}
+.login-field .pw-toggle:hover, .login-field .pw-toggle:focus-visible { color: var(--teal); }
+.login-field .pw-toggle:focus-visible { outline: 2px solid var(--teal-muted); }
