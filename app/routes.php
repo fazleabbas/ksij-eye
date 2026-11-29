@@ -236,6 +236,8 @@ return static function (Router $r): void {
     $r->add('GET',  '/stores/stock/{id}',              [StoreController::class, 'showItem'],           'stores.stock.view');
     $r->add('PUT',  '/stores/stock/{id}',              [StoreController::class, 'updateItem'],         'stores.stock.manage');
     $r->add('POST', '/stores/stock/{id}/adjust',       [StoreController::class, 'adjustStock'],        'stores.stock.manage');
+    $r->add('POST', '/stores/stock/{id}/remove',       [StoreController::class, 'removeItem'],         'stores.stock.delete');
+    $r->add('POST', '/stores/stock/{id}/restore',      [StoreController::class, 'restoreItem'],        'stores.stock.delete');
 
     $r->add('GET',  '/stores/requisitions',            [StoreController::class, 'requisitions'],       'requisitions.view_own', touch: false);
     $r->add('POST', '/stores/requisitions',            [StoreController::class, 'storeRequisition'],   'requisitions.create');

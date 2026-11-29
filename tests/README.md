@@ -45,6 +45,8 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `clinical-transfer-browser.mjs` | The same on screen: the unlocked Ophthalmology box at Optometry, the At Optometry list, Call to Doctor, "Back from Optometry" |
 | `investigation-review.mjs` | Once an investigation is reported the patient goes to the doctor's queue ("From Investigation") whoever sent them: reception test visits, doctor-requested tests (consultation reopens; waits for the last checked-in test), a test from an earlier visit or the Diagnostics desk opens a free "Investigation review" visit; a patient elsewhere (e.g. Triage) stays there; an unpaid consultation goes to the doctor once paid; corrections do not re-queue; laser is not queued |
 | `icd10-picker-browser.mjs` | The full ICD-10 list (about 14,000 codes): the diagnosis box searches by code (also typed without the dot) or words, offers the short list before typing, skips codes already chosen; the Settings table draws 300 and searches all |
+| `store-item-removal.mjs` | Removing a store item (stores.stock.delete): refused while it has stock or is on an open document, needs a reason, leaves the inventory and pick-lists but stays on past records, audited; restored from Removed items |
+| `store-item-removal-browser.mjs` | The same on screen: Remove button and reason window, Removed items filter with who and why, Restore |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 
 The earlier per-phase suites (diagnostics, optical, pharmacy, theatre, stores,

@@ -30,17 +30,21 @@ final class StoreService
             $where[] = 'i.category = :category';
             $params['category'] = $filters['category'];
         }
-        if (empty($filters['include_inactive'])) {
+        if (!empty($filters['removed_only'])) {
+            $where[] = 'i.is_active = 0';
+        } elseif (empty($filters['include_inactive'])) {
             $where[] = 'i.is_active = 1';
         }
         $rows = Database::all(
             'SELECT i.*, s.name AS supplier_name, d.name AS drug_name, f.name AS frame_name,
+                    TRIM(CONCAT_WS(" ", ru.first_name, ru.last_name)) AS removed_by_name,
                     (SELECT MIN(b.expiry_date) FROM store_item_batches b
                       WHERE b.item_id = i.id AND b.quantity > 0 AND b.expiry_date IS NOT NULL) AS earliest_expiry
                FROM store_items i
                LEFT JOIN suppliers s ON s.id = i.supplier_id
                LEFT JOIN drugs d ON d.id = i.drug_id
-               LEFT JOIN frames f ON f.id = i.frame_id'
+               LEFT JOIN frames f ON f.id = i.frame_id
+               LEFT JOIN users ru ON ru.id = i.removed_by'
             . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where))
             . ' ORDER BY i.name',
             $params
@@ -81,6 +85,9 @@ final class StoreService
             'earliest_expiry' => $r['earliest_expiry'],
             'expiry_status' => self::expiryStatus($r['earliest_expiry']),
             'is_active' => (bool) $r['is_active'],
+            'removed_at' => Format::utc($r['removed_at'] ?? null),
+            'removed_by' => $r['removed_by_name'] ?? null,
+            'removed_reason' => $r['removed_reason'] ?? null,
             'stock_status' => self::stockStatus($quantity, $reorder),
             'row_version' => (int) $r['row_version'],
         ];
@@ -110,12 +117,14 @@ final class StoreService
     {
         $row = Database::one(
             'SELECT i.*, s.name AS supplier_name, d.name AS drug_name, f.name AS frame_name,
+                    TRIM(CONCAT_WS(" ", ru.first_name, ru.last_name)) AS removed_by_name,
                     (SELECT MIN(b.expiry_date) FROM store_item_batches b
                       WHERE b.item_id = i.id AND b.quantity > 0 AND b.expiry_date IS NOT NULL) AS earliest_expiry
                FROM store_items i
                LEFT JOIN suppliers s ON s.id = i.supplier_id
                LEFT JOIN drugs d ON d.id = i.drug_id
                LEFT JOIN frames f ON f.id = i.frame_id
+               LEFT JOIN users ru ON ru.id = i.removed_by
               WHERE i.id = :id',
             ['id' => $id]
         ) ?? throw HttpException::notFound('Item not found.');
@@ -186,19 +195,98 @@ final class StoreService
                 // The quantity is never edited here; it only moves through receipts, issues and corrections.
                 Database::execute(
                     'UPDATE store_items SET name = :name, category = :category, unit = :unit, drug_id = :drug, frame_id = :frame,
-                            supplier_id = :supplier, reorder_level = :reorder, cost_price = :cost, is_active = :active,
+                            supplier_id = :supplier, reorder_level = :reorder, cost_price = :cost,
                             updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
                       WHERE id = :id',
                     [
                         'name' => $data['name'], 'category' => $data['category'], 'unit' => $data['unit'],
                         'drug' => $data['drug_id'], 'frame' => $data['frame_id'] ?? null, 'supplier' => $data['supplier_id'], 'reorder' => $data['reorder_level'],
-                        'cost' => $data['cost_price'], 'active' => !empty($data['is_active']) ? 1 : 0,
-                        'by' => $ctx->userId, 'id' => $id,
+                        'cost' => $data['cost_price'], 'by' => $ctx->userId, 'id' => $id,
                     ]
                 );
             }
             return self::findItem($id);
         });
+    }
+
+    /**
+     * Takes an item out of the inventory and the pick-lists. The row stays, because past
+     * requisitions, orders, deliveries and movements name it, and it can be restored. Stock
+     * still on the shelf must be written off first, and no open document may still need it.
+     */
+    public static function removeItem(int $id, string $reason, int $rowVersion, AuthContext $ctx): array
+    {
+        return Database::transaction(function () use ($id, $reason, $rowVersion, $ctx): array {
+            $item = Database::one('SELECT * FROM store_items WHERE id = :id FOR UPDATE', ['id' => $id])
+                ?? throw HttpException::notFound('Item not found.');
+            if ((int) $item['row_version'] !== $rowVersion) {
+                throw HttpException::conflict('stale', 'Someone else changed this item. Reload and try again.');
+            }
+            if (!(int) $item['is_active']) {
+                throw HttpException::conflict('already_removed', 'This item has already been removed.');
+            }
+            if ((int) $item['quantity'] > 0) {
+                throw HttpException::conflict('has_stock', sprintf(
+                    '%s still has %d in the store. Write the stock off (Open → correction) before removing it.',
+                    $item['name'], (int) $item['quantity']
+                ));
+            }
+            if ($open = self::openDocuments($id)) {
+                throw HttpException::conflict('in_use', sprintf(
+                    '%s is still on %s. Finish or cancel %s before removing it.',
+                    $item['name'], implode(', ', $open), count($open) === 1 ? 'it' : 'them'
+                ));
+            }
+            Database::execute(
+                'UPDATE store_items SET is_active = 0, removed_at = UTC_TIMESTAMP(3), removed_by = :by, removed_reason = :reason,
+                        updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1
+                  WHERE id = :id',
+                ['by' => $ctx->userId, 'by2' => $ctx->userId, 'reason' => $reason, 'id' => $id]
+            );
+            return self::findItem($id);
+        });
+    }
+
+    /** Puts a removed item back into the inventory and the pick-lists. */
+    public static function restoreItem(int $id, int $rowVersion, AuthContext $ctx): array
+    {
+        return Database::transaction(function () use ($id, $rowVersion, $ctx): array {
+            $item = Database::one('SELECT * FROM store_items WHERE id = :id FOR UPDATE', ['id' => $id])
+                ?? throw HttpException::notFound('Item not found.');
+            if ((int) $item['row_version'] !== $rowVersion) {
+                throw HttpException::conflict('stale', 'Someone else changed this item. Reload and try again.');
+            }
+            if ((int) $item['is_active']) {
+                throw HttpException::conflict('not_removed', 'This item is already in the inventory.');
+            }
+            Database::execute(
+                'UPDATE store_items SET is_active = 1, removed_at = NULL, removed_by = NULL, removed_reason = NULL,
+                        updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
+                  WHERE id = :id',
+                ['by' => $ctx->userId, 'id' => $id]
+            );
+            return self::findItem($id);
+        });
+    }
+
+    /** The requisitions, quotations, orders and deliveries still in progress that list this item. */
+    private static function openDocuments(int $itemId): array
+    {
+        $rows = Database::all(
+            "SELECT r.requisition_no AS no FROM store_requisition_items ri JOIN store_requisitions r ON r.id = ri.requisition_id
+              WHERE ri.item_id = :a AND r.status IN ('draft','submitted','approved','partly_issued')
+             UNION ALL
+             SELECT q.quotation_no FROM store_quotation_items qi JOIN store_quotations q ON q.id = qi.quotation_id
+              WHERE qi.item_id = :b AND q.status IN ('draft','under_review')
+             UNION ALL
+             SELECT o.order_no FROM store_purchase_order_items oi JOIN store_purchase_orders o ON o.id = oi.order_id
+              WHERE oi.item_id = :c AND o.status IN ('draft','pending_admin','pending_store','approved','sent')
+             UNION ALL
+             SELECT g.grn_no FROM store_goods_received_items gi JOIN store_goods_received g ON g.id = gi.grn_id
+              WHERE gi.item_id = :d AND g.status IN ('recorded','verified')",
+            ['a' => $itemId, 'b' => $itemId, 'c' => $itemId, 'd' => $itemId]
+        );
+        return array_values(array_unique(array_column($rows, 'no')));
     }
 
     /** Corrects a count, or writes stock off. Both leave a record of who and why. */
@@ -207,6 +295,9 @@ final class StoreService
         return Database::transaction(function () use ($itemId, $change, $reason, $note, $ctx): array {
             if ($change === 0) {
                 throw HttpException::validation(['change' => 'Enter how many to add or take off.']);
+            }
+            if ($change > 0 && !(int) Database::value('SELECT is_active FROM store_items WHERE id = :id', ['id' => $itemId])) {
+                throw HttpException::conflict('removed', 'This item has been removed from the inventory. Restore it before adding stock.');
             }
             if ($change > 0) {
                 $batchId = self::addBatch($itemId, $change, null, null, null);

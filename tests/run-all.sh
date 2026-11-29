@@ -58,6 +58,8 @@ run "investigation review" node investigation-review.mjs
 run "icd-10 picker browser" node icd10-picker-browser.mjs
 run "requisition store edit" node requisition-store-edit.mjs
 run "requisition store edit browser" node requisition-store-edit-browser.mjs
+run "store item removal"      node store-item-removal.mjs
+run "store item removal browser" node store-item-removal-browser.mjs
 run "all screens"         node smoke-modules.mjs
 
 if [ -n "$FAILED" ]; then printf "\nSuites that failed or crashed:%b\n" "$FAILED"; exit 1; fi

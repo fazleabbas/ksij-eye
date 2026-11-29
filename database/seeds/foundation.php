@@ -96,6 +96,7 @@ return static function (PDO $pdo): void {
 
         ['stores.stock.view', 'Stores', 'View store inventory'],
         ['stores.stock.manage', 'Stores', 'Add items and adjust stock'],
+        ['stores.stock.delete', 'Stores', 'Remove items from the store inventory, and restore them'],
         ['stores.procurement.view', 'Stores', 'View quotations, purchase orders and history'],
         ['stores.quotations.manage', 'Stores', 'Manage quotations'],
         ['stores.lpo.manage', 'Stores', 'Create purchase orders'],

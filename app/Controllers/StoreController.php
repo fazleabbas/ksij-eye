@@ -67,6 +67,7 @@ final class StoreController
             'category' => (string) $request->query('category'),
             'status' => (string) $request->query('status'),
             'include_inactive' => $request->query('include_inactive') === '1',
+            'removed_only' => $request->query('removed') === '1',
         ]);
         $counts = ['in_stock' => 0, 'low_stock' => 0, 'out_of_stock' => 0];
         $value = 0.0;
@@ -104,6 +105,28 @@ final class StoreController
         $item = StoreService::saveItem((int) $params['id'], $input, $ctx);
         Audit::log('stores', 'store.item_updated', "Updated {$item['name']}", 'store_item', $item['code']);
         $this->logDrugChange($input, $item);
+        return ['item' => $item];
+    }
+
+    public function removeItem(Request $request, array $params): array
+    {
+        $ctx = Auth::require();
+        $v = Validator::make($request->all())
+            ->string('reason', true, 500, 3)
+            ->int('row_version', true, 1)
+            ->validate();
+        $item = StoreService::removeItem((int) $params['id'], $v['reason'], (int) $v['row_version'], $ctx);
+        Audit::log('stores', 'store.item_removed', "Removed {$item['name']} from the store inventory: {$v['reason']}",
+            'store_item', $item['code'], ['reason' => $v['reason']]);
+        return ['item' => $item];
+    }
+
+    public function restoreItem(Request $request, array $params): array
+    {
+        $ctx = Auth::require();
+        $v = Validator::make($request->all())->int('row_version', true, 1)->validate();
+        $item = StoreService::restoreItem((int) $params['id'], (int) $v['row_version'], $ctx);
+        Audit::log('stores', 'store.item_restored', "Restored {$item['name']} to the store inventory", 'store_item', $item['code']);
         return ['item' => $item];
     }
 
@@ -466,7 +489,7 @@ final class StoreController
             ->int('reorder_level', false, 0, 1000000)
             ->decimal('cost_price', false, 0, 99999999);
         if (!$creating) {
-            $rules->bool('is_active')->int('row_version', true, 1);
+            $rules->int('row_version', true, 1);
         }
         $v = $rules->validate();
         // 'new' adds the item to the pharmacy's medicine list under the same name, so it can be issued there.
@@ -512,7 +535,6 @@ final class StoreController
             'drug_id' => $drugId, 'new_drug' => $newDrug, 'drug_price' => $drugPrice, 'supplier_id' => $supplierId,
             'reorder_level' => (int) ($v['reorder_level'] ?? 0),
             'cost_price' => (float) ($v['cost_price'] ?? 0),
-            'is_active' => $creating ? true : !empty($v['is_active']),
         ]);
     }
 

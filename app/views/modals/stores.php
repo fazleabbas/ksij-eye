@@ -60,13 +60,33 @@
         <select class="form-select" id="st-item-frame"></select>
         <div class="muted-note">Link a frame, and issuing this item to the Optical Room adds it to the frame stock.</div>
       </div>
-      <div class="form-group" id="st-item-active-row" style="display:none">
-        <label class="finding-cb"><input type="checkbox" id="st-item-active"> <span class="finding-cb-label">In use</span></label>
-      </div>
     </form>
     <div class="modal-footer">
       <button class="btn btn-secondary" type="button" onclick="closeModal('modal-store-item')">Cancel</button>
       <button class="btn btn-primary" type="button" onclick="stSaveItem(this)">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ REMOVE A STOCK ITEM ════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-store-remove">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="st-remove-title">Remove item</div>
+        <div class="modal-subtitle">It leaves the inventory and the pick-lists. Past requisitions, orders and stock records keep it, and it can be restored from “Removed items”.</div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeModal('modal-store-remove')" aria-label="Close">&times;</button>
+    </div>
+    <form class="modal-body" novalidate onsubmit="event.preventDefault()">
+      <div class="form-group" data-field="reason">
+        <label class="form-label" for="st-remove-reason">Why is it being removed? <span class="required">*</span></label>
+        <textarea class="form-input" rows="3" id="st-remove-reason" maxlength="500" placeholder="e.g. Added by mistake; no longer stocked"></textarea>
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" onclick="closeModal('modal-store-remove')">Cancel</button>
+      <button class="btn btn-danger" type="button" onclick="stConfirmRemoveItem(this)">Remove Item</button>
     </div>
   </div>
 </div>

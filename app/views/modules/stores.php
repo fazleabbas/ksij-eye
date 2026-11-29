@@ -173,6 +173,10 @@
               <option value="low_stock">Low stock</option>
               <option value="out_of_stock">Out of stock</option>
             </select>
+            <select class="filter-select" id="st-stock-filter-removed" onchange="stLoadStock()" aria-label="Which items">
+              <option value="">In the inventory</option>
+              <option value="1">Removed items</option>
+            </select>
           </div>
           <div class="table-wrap">
             <table>

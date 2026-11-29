@@ -495,6 +495,7 @@ async function stLoadStock() {
     const value = id => document.getElementById(id)?.value || '';
     const data = await KSI.get('stores/stock', {
       search: value('st-stock-search'), category: value('st-stock-filter-category'), status: value('st-stock-filter-status'),
+      removed: value('st-stock-filter-removed'),
     }, { trackActivity: false });
     ST.stock = data.items;
     stRenderStock(data);
@@ -516,14 +517,17 @@ function stRenderStock(data) {
       ['Stock value', stMoney(data.stock_value)],
     ].map(([label, value]) => `<div class="stat-card"><div class="stat-num" style="font-size:${typeof value === 'string' ? '15px' : '20px'}">${value}</div><div class="stat-label">${label}</div></div>`).join('');
   }
+  const removedView = document.getElementById('st-stock-filter-removed')?.value === '1';
   if (!ST.stock.length) {
-    admTableMessage('st-stock-tbody', 9, 'No items match your filters.');
+    admTableMessage('st-stock-tbody', 9, removedView ? 'No removed items.' : 'No items match your filters.');
     return;
   }
+  const canDelete = KSI.can('stores.stock.delete');
   document.getElementById('st-stock-tbody').innerHTML = ST.stock.map(i => `<tr>
     <td>
       <div style="font-weight:600">${KSI.esc(i.name)}</div>
       <div class="muted-note">${KSI.esc(i.code)}${i.drug_name ? ` · pharmacy: ${KSI.esc(i.drug_name)}` : ''}${i.frame_name ? ` · frame: ${KSI.esc(i.frame_name)}` : ''}</div>
+      ${!i.is_active ? `<div class="muted-note">Removed${i.removed_by ? ` by ${KSI.esc(i.removed_by)}` : ''}${i.removed_at ? ` on ${KSI.fmtDate(i.removed_at)}` : ''}${i.removed_reason ? ` — ${KSI.esc(i.removed_reason)}` : ''}</div>` : ''}
     </td>
     <td>${KSI.esc(i.category)}</td>
     <td>${KSI.esc(i.unit)}</td>
@@ -535,7 +539,10 @@ function stRenderStock(data) {
     <td>
       <div class="row-actions">
         <button class="action-btn action-view" onclick="stOpenStockItem(${i.id})">Open</button>
-        ${KSI.can('stores.stock.manage') ? `<button class="action-btn action-edit" onclick="stOpenItem(${i.id})">Edit</button>` : ''}
+        ${i.is_active && KSI.can('stores.stock.manage') ? `<button class="action-btn action-edit" onclick="stOpenItem(${i.id})">Edit</button>` : ''}
+        ${canDelete ? (i.is_active
+          ? `<button class="action-btn action-cancel" onclick="stOpenRemoveItem(${i.id})">Remove</button>`
+          : `<button class="action-btn action-edit" onclick="stRestoreItem(${i.id}, this)">Restore</button>`) : ''}
       </div>
     </td>
   </tr>`).join('');
@@ -562,8 +569,6 @@ async function stOpenItem(itemId = null) {
   document.getElementById('st-item-frame').value = item?.frame_id || '';
   document.getElementById('st-item-reorder').value = item?.reorder_level ?? 0;
   document.getElementById('st-item-cost').value = item?.cost_price ?? 0;
-  document.getElementById('st-item-active-row').style.display = item ? '' : 'none';
-  document.getElementById('st-item-active').checked = item ? item.is_active : true;
   document.getElementById('st-item-drug-form').value = '';
   stToggleNewDrug();
   openModal('modal-store-item');
@@ -606,7 +611,7 @@ async function stSaveItem(button) {
     try {
       if (ST.editingItem) {
         await KSI.put(`stores/stock/${ST.editingItem.id}`, {
-          ...payload, is_active: document.getElementById('st-item-active').checked, row_version: ST.editingItem.row_version,
+          ...payload, row_version: ST.editingItem.row_version,
         });
       } else {
         await KSI.post('stores/stock', payload);
@@ -618,6 +623,56 @@ async function stSaveItem(button) {
       await stLoadStock();
     } catch (error) {
       KSI.reportError(error, modal, 'Could not save the item');
+    }
+  });
+}
+
+// Removing keeps the item for the records that name it; the server refuses while stock or an open document remains.
+function stOpenRemoveItem(itemId) {
+  const item = ST.stock.find(i => i.id === itemId);
+  if (!item) return;
+  if (item.quantity > 0) {
+    showToast('Cannot remove yet', `${item.name} still has ${item.quantity} in the store. Write the stock off first (Open → correction).`, 'error');
+    return;
+  }
+  ST.removingItem = item;
+  const modal = document.getElementById('modal-store-remove');
+  KSI.clearFieldErrors(modal);
+  document.getElementById('st-remove-title').textContent = `Remove ${item.name}`;
+  document.getElementById('st-remove-reason').value = '';
+  openModal('modal-store-remove');
+}
+
+async function stConfirmRemoveItem(button) {
+  const modal = document.getElementById('modal-store-remove');
+  KSI.clearFieldErrors(modal);
+  const item = ST.removingItem;
+  await admBusy(button, async () => {
+    try {
+      await KSI.post(`stores/stock/${item.id}/remove`, {
+        reason: document.getElementById('st-remove-reason').value, row_version: item.row_version,
+      });
+      closeModal('modal-store-remove');
+      showToast('Removed', `${item.name} is no longer in the inventory.`, 'success');
+      ST.options = null;
+      await stLoadStock();
+    } catch (error) {
+      KSI.reportError(error, modal, 'Could not remove the item');
+    }
+  });
+}
+
+async function stRestoreItem(itemId, button) {
+  const item = ST.stock.find(i => i.id === itemId);
+  if (!item) return;
+  await admBusy(button, async () => {
+    try {
+      await KSI.post(`stores/stock/${item.id}/restore`, { row_version: item.row_version });
+      showToast('Restored', `${item.name} is back in the inventory.`, 'success');
+      ST.options = null;
+      await stLoadStock();
+    } catch (error) {
+      KSI.reportError(error, null, 'Could not restore the item');
     }
   });
 }
