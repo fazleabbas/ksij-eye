@@ -104,6 +104,7 @@ final class TheatreController
             'search' => (string) $request->query('search'),
             'status' => (string) $request->query('status'),
             'surgeon_user_id' => (int) $request->query('surgeon_user_id'),
+            'patient_id' => (int) $request->query('patient_id'),
             'surgery_item_id' => (int) $request->query('surgery_item_id'),
             'payment' => (string) $request->query('payment'),
             'stage' => (string) $request->query('stage'),

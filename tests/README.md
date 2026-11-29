@@ -31,6 +31,7 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `pharmacy-refill-browser.mjs` | The Refill window on screen |
 | `theatre-errors-browser.mjs` | Pre-op errors show under the right box; unplaced errors name their field |
 | `postop-layout-browser.mjs` | Post-Op: case list with filters and last/next review; a case opens with its reviews and New Post-Op Visit on the left, the review on the right, filling the screen |
+| `postop-from-doctor-browser.mjs` | The doctor's form shows the patient's surgeries and opens the case on Post-Op for a new review; Post-Op lists discharged cases, which open read only |
 | `diagnostic-prescriptions.mjs` | A diagnostic report prescribes medicine: sent with the report, pharmacy review, billed, paid, handed over; only once per report; can be added within the correction window |
 | `diagnostic-prescriptions-browser.mjs` | The Medicines section on the report screen, and what was sent shown after saving |
 | `theatre-billing-flow.mjs` | The doctor books theatre from the consultation on a chosen date; clearing at Pre-Op sends the bill to the cashier; the patient reaches Intra-Op once paid (or allowed through as an emergency); hold and cancellation leave the bill alone |

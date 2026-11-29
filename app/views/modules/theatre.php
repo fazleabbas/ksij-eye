@@ -180,7 +180,7 @@
         </div>
       </div>
 
-      <!-- List: every patient still under post-op care -->
+      <!-- List: patients under post-op care (or discharged, to look up earlier reviews) -->
       <div class="section-padding" style="padding-top:0" id="th-postop-list-view">
         <div class="card">
           <div class="filters-bar">
@@ -188,6 +188,11 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input type="text" class="search-input" id="th-postop-search" placeholder="Search patient name or file number…" oninput="uiDebounce(thLoadPostop, 350)()">
             </div>
+            <select class="filter-select" id="th-postop-filter-stage" onchange="thLoadPostop()" title="Which cases to list">
+              <option value="">Under post-op care</option>
+              <option value="discharged">Discharged</option>
+              <option value="all">All post-op cases</option>
+            </select>
             <select class="filter-select" id="th-postop-filter-surgery" onchange="thLoadPostop()"></select>
             <select class="filter-select" id="th-postop-filter-surgeon" onchange="thLoadPostop()"></select>
             <input type="date" class="filter-select" id="th-postop-from" onchange="thLoadPostop()" title="Surgery date from">

@@ -997,7 +997,28 @@ async function thOpenPostop() {
     surgery.dataset.filled = '1';
   }
   thFillSurgeonFilters();
-  thPostopShowList();
+  // Arriving from the doctor's form: open the chosen case; "Back to list" then shows
+  // every post-op case of that patient.
+  const jumpId = TH.postopJump;
+  TH.postopJump = null;
+  if (!jumpId) {
+    thPostopShowList();
+    return;
+  }
+  try {
+    await thSelectPostop(jumpId);
+    document.getElementById('th-postop-search').value = TH.current.patient.reg_no;
+    document.getElementById('th-postop-filter-stage').value = 'all';
+  } catch (error) {
+    showToast('Cannot open the case', error.message, 'error');
+    thPostopShowList();
+  }
+}
+
+/** From Ophthalmology: open one surgical case on the Post-Op page. */
+function thOpenPostopCase(bookingId) {
+  TH.postopJump = bookingId;
+  showModule('theatre-postop');
 }
 
 function thPostopShowList() {
@@ -1027,7 +1048,9 @@ function thRenderPostopList() {
   const rows = TH.postop;
   document.getElementById('th-postop-count').textContent = `${rows.length} case${rows.length === 1 ? '' : 's'}`;
   if (!rows.length) {
-    admTableMessage('th-postop-tbody', 9, 'No patients are under post-op care.');
+    const stage = document.getElementById('th-postop-filter-stage')?.value || '';
+    admTableMessage('th-postop-tbody', 9, stage === 'discharged' ? 'No discharged post-op cases match.'
+      : stage === 'all' ? 'No post-op cases match.' : 'No patients are under post-op care.');
     return;
   }
   const today = uiToday();
@@ -1042,7 +1065,7 @@ function thRenderPostopList() {
       <td>${b.started_at ? KSI.fmtDateTime(b.started_at) : KSI.fmtDate(b.scheduled_for)}</td>
       <td><span class="badge badge-normal">${b.postop_visit_count}</span></td>
       <td>${b.last_review_date ? KSI.fmtDate(b.last_review_date) : '<span class="muted-note">None yet</span>'}</td>
-      <td>${due ? `<span${overdue ? ' style="color:var(--red);font-weight:600"' : ''}>${KSI.fmtDate(due)}${overdue ? ' · overdue' : ''}</span>` : '<span class="muted-note">—</span>'}</td>
+      <td>${b.status === 'discharged' ? `<span class="muted-note">Discharged ${KSI.fmtDate(b.discharged_at)}</span>` : due ? `<span${overdue ? ' style="color:var(--red);font-weight:600"' : ''}>${KSI.fmtDate(due)}${overdue ? ' · overdue' : ''}</span>` : '<span class="muted-note">—</span>'}</td>
       <td><div class="row-actions"><button class="action-btn action-view" onclick="event.stopPropagation(); thSelectPostop(${b.id})">Open</button></div></td>
     </tr>`;
   }).join('');
@@ -1070,7 +1093,7 @@ async function thSelectPostop(id) {
 function thRenderPostopVisits() {
   const b = TH.current;
   const visits = b.postop_visits || [];
-  document.getElementById('th-postop-new').classList.toggle('hidden', !KSI.can('theatre.postop.record'));
+  document.getElementById('th-postop-new').classList.toggle('hidden', !KSI.can('theatre.postop.record') || b.status !== 'post_op');
   const container = document.getElementById('th-postop-visits');
   container.innerHTML = visits.length
     ? visits.slice().reverse().map(v => `<div class="pop-visit-item ${TH.postopVisit?.id === v.id ? 'selected' : ''}" onclick="thEditPostopVisit(${v.id})">
@@ -1092,6 +1115,7 @@ function thRenderPostopPanel() {
   const b = TH.current;
   const visits = b.postop_visits || [];
   const canRecord = KSI.can('theatre.postop.record');
+  const discharged = b.status !== 'post_op';
 
   if (!TH.postopFormOpen) {
     panel.innerHTML = `
@@ -1104,7 +1128,8 @@ function thRenderPostopPanel() {
   }
 
   const editing = TH.postopVisit;
-  const locked = (editing && editing.status === 'completed' && !editing.correctable_until) || !canRecord;
+  // A discharged case is read only: its reviews can take an addendum but no new review.
+  const locked = (editing && editing.status === 'completed' && !editing.correctable_until) || !canRecord || discharged;
   const value = v => v ?? '';
   // The first review starts from the template: medicines, instructions in the recovery notes, review date.
   const firstReview = !editing && !visits.length && !!b.template;
@@ -1121,7 +1146,8 @@ function thRenderPostopPanel() {
 
       <div class="form-label" style="margin-top:14px">${editing ? `Review ${editing.visit_number}` : 'New review'}</div>
       ${firstReview ? `<div class="muted-note">Started from the ${KSI.esc(b.template.names.join(' + '))} template: medicines, instructions and the review date — change anything as needed.</div>` : ''}
-      ${locked && canRecord ? '<div class="cl-lock-note">This review can no longer be changed. Add an addendum instead.</div>' : ''}
+      ${discharged ? `<div class="cl-lock-note">Discharged from post-op care${b.discharged_at ? ` on ${KSI.fmtDate(b.discharged_at)}` : ''}${b.discharged_by ? ` by ${KSI.esc(b.discharged_by)}` : ''}. Read only${canRecord && editing ? ' — add an addendum to record anything further' : ''}.</div>`
+        : locked && canRecord ? '<div class="cl-lock-note">This review can no longer be changed. Add an addendum instead.</div>' : ''}
       <div class="form-grid">
         <div class="form-group" data-field="visit_date"><label class="form-label">Date <span class="required">*</span></label>
           <input type="date" class="form-input" id="th-pop-date" value="${value(editing?.visit_date) || uiToday()}" ${locked ? 'disabled' : ''}></div>
@@ -1169,11 +1195,11 @@ function thRenderPostopPanel() {
       ${editing?.addenda?.length ? `<div class="cl-addenda"><div class="form-label">Addenda</div>
         ${editing.addenda.map(a => `<div class="cl-addendum"><div class="cl-addendum-head">${KSI.esc(a.reason)} — ${KSI.esc(a.created_by)} · ${KSI.fmtDateTime(a.created_at)}</div><div>${KSI.esc(a.note)}</div></div>`).join('')}</div>` : ''}
 
-      ${canRecord ? `<div class="modal-footer" style="padding:16px 0 0">
-        ${locked ? `<button class="btn btn-secondary" onclick="thOpenAddendum('theatre_postop', ${editing.id})">Add addendum</button>` : `
+      ${canRecord && (editing || !discharged) ? `<div class="modal-footer" style="padding:16px 0 0">
+        ${locked ? (editing ? `<button class="btn btn-secondary" onclick="thOpenAddendum('theatre_postop', ${editing.id})">Add addendum</button>` : '') : `
           <button class="btn btn-secondary" onclick="thSavePostop(this, false)">Save draft</button>
           <button class="btn btn-primary" onclick="thSavePostop(this, true)">Save review</button>`}
-        ${visits.length ? `<button class="btn btn-danger" onclick="thOpenDischarge()">Discharge</button>` : ''}
+        ${visits.length && !discharged ? `<button class="btn btn-danger" onclick="thOpenDischarge()">Discharge</button>` : ''}
       </div>` : ''}`;
   if (!editing?.prescription_no && !locked) thRenderMeds('pop');
 }

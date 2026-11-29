@@ -68,7 +68,12 @@ final class TheatreService
         [$in, $params] = match ($scope) {
             'preop' => Database::in('s', $sent ? ['cleared', 'in_theatre', 'post_op'] : ['booked']),
             'theatre' => Database::in('s', $sent ? ['post_op'] : ['cleared', 'in_theatre']),
-            'postop' => Database::in('s', ['post_op']),
+            // Post-op: patients still under care by default; "discharged" and "all" let staff look up earlier reviews.
+            'postop' => Database::in('s', match ($filters['stage'] ?? '') {
+                'discharged' => ['discharged'],
+                'all' => ['post_op', 'discharged'],
+                default => ['post_op'],
+            }),
             'history' => Database::in('s', ['discharged', 'cancelled']),
             default => Database::in('s', self::OPEN_STATUSES),
         };
@@ -80,6 +85,10 @@ final class TheatreService
         if ($scope === 'bookings' && ($filters['status'] ?? '') !== '' && in_array($filters['status'], self::OPEN_STATUSES, true)) {
             $where = ['b.status = :status'];
             $params = ['status' => $filters['status']];
+        }
+        if (($filters['patient_id'] ?? 0) > 0) {
+            $where[] = 'b.patient_id = :patient';
+            $params['patient'] = (int) $filters['patient_id'];
         }
         if (($filters['surgeon_user_id'] ?? 0) > 0) {
             $where[] = 'b.surgeon_user_id = :surgeon';
@@ -105,7 +114,10 @@ final class TheatreService
         }
         $rows = Database::all(
             self::BOOKING_SELECT . ' WHERE ' . implode(' AND ', $where)
-            . ($scope === 'history' ? ' ORDER BY b.discharged_at DESC, b.id DESC' : ' ORDER BY DATE(b.scheduled_for), v.is_emergency DESC, v.is_fast_track DESC, b.scheduled_for, b.id')
+            . ($scope === 'history' ? ' ORDER BY b.discharged_at DESC, b.id DESC'
+                : ($scope === 'postop' && in_array($filters['stage'] ?? '', ['discharged', 'all'], true)
+                    ? " ORDER BY b.status = 'discharged', b.scheduled_for DESC, b.id DESC"
+                    : ' ORDER BY DATE(b.scheduled_for), v.is_emergency DESC, v.is_fast_track DESC, b.scheduled_for, b.id'))
             . ' LIMIT 500',
             $params
         );

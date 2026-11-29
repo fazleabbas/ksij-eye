@@ -44,6 +44,7 @@ run "pharmacy refill api"  node pharmacy-refill.mjs
 run "pharmacy refill browser" node pharmacy-refill-browser.mjs
 run "theatre errors browser" node theatre-errors-browser.mjs
 run "post-op layout browser" node postop-layout-browser.mjs
+run "post-op from the doctor browser" node postop-from-doctor-browser.mjs
 run "diagnostic rx api"   node diagnostic-prescriptions.mjs
 run "diagnostic rx browser" node diagnostic-prescriptions-browser.mjs
 run "theatre worklists"   node theatre-worklists-browser.mjs

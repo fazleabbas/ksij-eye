@@ -287,13 +287,47 @@ const OPH_FORM = {
     this.visitId = ws.visit.id;
     this.history = null;
     this.historyTab(this.tabName);
+    this.loadPostop(ws.visit.patient);
   },
 
   onClear() {
     this.patientId = null;
     this.visitId = null;
     this.history = null;
+    document.getElementById('oph-postop').innerHTML = '';
     document.getElementById('oph-hist-body').innerHTML = '<div class="cl-queue-empty">Select a patient to see their history.</div>';
+  },
+
+  // ── Post-op ──
+  // A patient back for a post-op review (one day, one week, one month…) is seen here like any
+  // other visit; the strip shows their surgery and opens its Post-Op page to record the review.
+  async loadPostop(patient) {
+    const el = document.getElementById('oph-postop');
+    el.innerHTML = '';
+    if (!KSI.can('theatre.postop.view') || !KSI.can('theatre.booking.view')) return;
+    let bookings = [];
+    try {
+      ({ bookings } = await KSI.get('theatre/bookings', { scope: 'postop', stage: 'all', patient_id: patient.id }, { trackActivity: false }));
+    } catch (error) {
+      return;
+    }
+    if (this.patientId !== patient.id || !bookings.length) return;
+    const today = uiToday();
+    el.innerHTML = bookings.map(b => {
+      const underCare = b.status === 'post_op';
+      const operated = b.ended_at || b.started_at || b.scheduled_for;
+      const due = b.next_review_date;
+      const facts = [
+        `operated ${KSI.fmtDate(operated)}`,
+        `${b.postop_visit_count} review${b.postop_visit_count === 1 ? '' : 's'}`,
+        underCare && due ? `next review ${KSI.fmtDate(due)}${due < today ? ' (overdue)' : ''}` : '',
+        !underCare && b.discharged_at ? `discharged ${KSI.fmtDate(b.discharged_at)}` : '',
+      ].filter(Boolean).join(' · ');
+      return `<div class="cl-mode ${underCare ? 'correct' : 'read'}">
+        <span><strong>${underCare ? 'Under post-op care' : 'Earlier surgery'}:</strong> ${KSI.esc(b.surgery?.name || 'Procedure')} · ${KSI.esc(thEye(b.eye))} — ${facts}.</span>
+        <button type="button" class="btn ${underCare ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="thOpenPostopCase(${b.id})">${underCare ? 'Open Post-Op' : 'View post-op'}</button>
+      </div>`;
+    }).join('');
   },
 
   async historyTab(tab) {

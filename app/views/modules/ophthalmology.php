@@ -18,6 +18,7 @@
           <form class="ophtho-center-inner" id="oph-form" style="display:none" novalidate onsubmit="event.preventDefault()">
             <div class="patient-banner" id="oph-banner"></div>
             <div id="oph-mode"></div>
+            <div id="oph-postop" data-collect="skip"></div>
             <div class="oph-step"><span class="oph-step-no">1</span>Clinical History</div>
             <div id="oph-upstream"></div>
             <div class="clinical-card">
