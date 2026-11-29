@@ -17,7 +17,8 @@ final class TriageController extends ClinicalStageController
     protected const STAGE = 'triage';
 
     private const VA_FIELDS = ['va_unaided_right', 'va_unaided_left', 'va_aided_right', 'va_aided_left'];
-    private const TEXT_FIELDS = ['remarks', 'emergency_notes'];
+    /** Free text, so encrypted: paediatric VA (Fix & follow, CSM, Teller …) sits beside the standard VA list. */
+    private const TEXT_FIELDS = ['remarks', 'emergency_notes', 'paed_va_right', 'paed_va_left'];
 
     protected function validate(ClinicalInput $in, bool $complete, AuthContext $ctx): array
     {
@@ -34,6 +35,8 @@ final class TriageController extends ClinicalStageController
             'is_emergency' => $in->bool('is_emergency'),
             'emergency_reason' => $in->text('emergency_reason', 100),
             'emergency_notes' => $in->text('emergency_notes', 1000),
+            'paed_va_right' => $in->text('paed_va_right', 40),
+            'paed_va_left' => $in->text('paed_va_left', 40),
             'route_to' => $in->enum('route_to', ['optometry', 'ophthalmology']),
         ];
         foreach (self::VA_FIELDS as $field) {
@@ -58,7 +61,8 @@ final class TriageController extends ClinicalStageController
             if ($d['bp_systolic'] === null && !$in->hasError('bp_systolic') && !$in->hasError('bp_diastolic')) {
                 $in->error('bp_systolic', 'Record the blood pressure.');
             }
-            if (!array_filter(array_intersect_key($d, array_flip(self::VA_FIELDS))) && !$in->hasError('va_unaided_right')) {
+            if (!array_filter(array_intersect_key($d, array_flip([...self::VA_FIELDS, 'paed_va_right', 'paed_va_left'])))
+                && !$in->hasError('va_unaided_right') && !$in->hasError('paed_va_right') && !$in->hasError('paed_va_left')) {
                 $in->error('va_unaided_right', 'Record at least one visual acuity.');
             }
             if ($d['route_to'] === null && !$in->hasError('route_to')) {

@@ -125,6 +125,13 @@ function clInitials(name) {
   return ((words[0]?.[0] || '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
 }
 
+/** Paediatric VA rows: shown for a child (14 and under at the visit), or when one was already recorded. */
+function clTogglePaedVa(root, ws) {
+  const r = ws.record || {};
+  const show = (ws.visit?.patient_age_years ?? 99) <= 14 || !!(r.paed_va_right || r.paed_va_left);
+  root.querySelectorAll('.cl-paed-va').forEach(row => { row.style.display = show ? '' : 'none'; });
+}
+
 function clEyePair(right, left, unit = '') {
   const show = v => (v == null || v === '' ? '—' : `${v}${unit}`);
   return `${show(right)} / ${show(left)}`;
@@ -497,6 +504,7 @@ function clTriageReadout(t) {
     ['BMI', t.bmi ?? '—'],
     ['Unaided VA R / L', clEyePair(t.va_unaided_right, t.va_unaided_left)],
     ['Aided VA R / L', clEyePair(t.va_aided_right, t.va_aided_left)],
+    ...(t.paed_va_right || t.paed_va_left ? [['Paediatric VA R / L', clEyePair(t.paed_va_right, t.paed_va_left)]] : []),
     ['IOP R / L', clEyePair(t.iop_right, t.iop_left, ' mmHg')],
   ];
   return `<div class="triage-readout">
@@ -564,6 +572,7 @@ function clOptometryReadout(o, title = 'Optometry') {
     <div class="triage-readout-title">${KSI.esc(title)} — ${KSI.esc(o.completed_by || '')} · ${KSI.fmtDateTime(o.completed_at)}</div>
     <div class="triage-readout-grid" style="margin-bottom:8px">
       <div class="tro-item"><div class="tro-label">VA R / L</div><div class="tro-value">${KSI.esc(clEyePair(o.va_right, o.va_left))}</div></div>
+      ${o.paed_va_right || o.paed_va_left ? `<div class="tro-item"><div class="tro-label">Paediatric VA R / L</div><div class="tro-value">${KSI.esc(clEyePair(o.paed_va_right, o.paed_va_left))}</div></div>` : ''}
       <div class="tro-item"><div class="tro-label">IOP R / L</div><div class="tro-value">${KSI.esc(clEyePair(o.iop_right, o.iop_left, ' mmHg'))}</div></div>
       <div class="tro-item"><div class="tro-label">Lenses</div><div class="tro-value normal">${KSI.esc(clLensText(o))}</div></div>
     </div>

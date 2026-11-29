@@ -21,6 +21,8 @@ final class OptometryController extends ClinicalStageController
     private const TEXT_LIMITS = [
         'va_remarks' => 500, 'pmt_notes' => 500, 'pcp' => 500, 'anterior_segment' => 2000, 'posterior_segment' => 2000,
         'management_plan' => 2000, 'orthoptic' => 2000, 'low_vision' => 2000, 'remarks' => 2000,
+        // Paediatric VA: free text beside the standard VA list (Fix & follow, CSM, Teller …).
+        'paed_va_right' => 40, 'paed_va_left' => 40,
     ];
 
     protected function validate(ClinicalInput $in, bool $complete, AuthContext $ctx): array

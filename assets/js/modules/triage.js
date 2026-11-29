@@ -28,6 +28,7 @@ const TRIAGE_FORM = {
     document.getElementById('tr-emg-current').textContent = current && !reasons.includes(current) ? `Emergency noted at reception: ${current}` : '';
     this.toggleEmergency();
     this.bmi();
+    clTogglePaedVa(this.form(), ws);
   },
 
   toggleEmergency() {

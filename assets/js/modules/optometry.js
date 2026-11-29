@@ -36,6 +36,7 @@ const OPTO_FORM = {
     const locked = ws.mode !== 'edit';
     clFill(this.form(), { ...(record || {}), ...clFollowUpData(record?.follow_up) });
     clToggleFollowUp('op');
+    clTogglePaedVa(this.form(), ws);
     clFollowUpNote('op', record?.follow_up);
     clChipsSet('op-dx-provisional', clIcdSelected(record?.diagnoses?.provisional), readOnly);
     clChipsSet('op-dx-final', clIcdSelected(record?.diagnoses?.final), readOnly);

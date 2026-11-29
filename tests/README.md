@@ -47,6 +47,8 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `icd10-picker-browser.mjs` | The full ICD-10 list (about 14,000 codes): the diagnosis box searches by code (also typed without the dot) or words, offers the short list before typing, skips codes already chosen; the Settings table draws 300 and searches all |
 | `store-item-removal.mjs` | Removing a store item (stores.stock.delete): refused while it has stock or is on an open document, needs a reason, leaves the inventory and pick-lists but stays on past records, audited; restored from Removed items |
 | `store-item-removal-browser.mjs` | The same on screen: Remove button and reason window, Removed items filter with who and why, Restore |
+| `paediatric-va.mjs` | Free-text Paediatric VA per eye at Triage and Optometry: stored encrypted, max 40 characters, counts as the VA triage needs, passed on to Optometry |
+| `paediatric-va-browser.mjs` | The same on screen: boxes shown for a child (14 and under), hidden for an adult, Triage value read at Optometry |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 
 The earlier per-phase suites (diagnostics, optical, pharmacy, theatre, stores,
