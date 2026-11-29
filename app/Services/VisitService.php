@@ -88,6 +88,12 @@ final class VisitService
     private static function quoteResult(string $billType, array $item, bool $exempt, ?string $reason): array
     {
         $price = (float) $item['unit_price'];
+        // A zero price leaves nothing to pay: the bill is waived on creation, so the visit must
+        // not wait for the cashier either, or it is stuck where no queue shows it.
+        if (!$exempt && $price <= 0) {
+            $exempt = true;
+            $reason = "No charge: {$item['name']} is priced at zero";
+        }
         return [
             'bill_type' => $billType,
             'price_item_id' => (int) $item['id'],
