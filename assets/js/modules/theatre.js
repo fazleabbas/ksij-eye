@@ -1,8 +1,9 @@
 'use strict';
 // ─── THEATRE ──────────────────────────────────────────────────────────────
-// One surgical case from booking to discharge: booking and its bill, pre-op
-// clearance, the operation, post-op reviews and discharge. Surgery waits for
-// the bill unless an emergency case is explicitly allowed through.
+// One surgical case from booking to discharge: booking, pre-op clearance (which
+// sends the bill to the cashier), the operation, post-op reviews and discharge.
+// A cleared patient reaches In Theatre once the bill is paid, unless an
+// emergency case is explicitly allowed through.
 
 const TH = {
   options: null,
@@ -56,7 +57,7 @@ function thSurgeryCell(booking) {
 }
 
 function thBillCell(booking) {
-  if (!booking.bill) return '<span class="muted-note">Not billed yet</span>';
+  if (!booking.bill) return `<span class="muted-note">${booking.status === 'booked' ? 'Billed when cleared at pre-op' : 'Not billed yet'}</span>`;
   return `<div class="money">${thMoney(booking.bill.amount)}</div>
     <div class="muted-note">${KSI.esc(booking.bill.bill_no)} · ${KSI.esc(uiLabel('billStatus', booking.bill.status))}</div>
     ${booking.bill_deferred ? '<div class="muted-note">Emergency — allowed before payment</div>' : ''}`;
@@ -155,7 +156,7 @@ function thRenderBookings() {
         <button class="action-btn action-view" onclick="thOpenCase(${b.id})">View</button>
         ${['booked', 'cleared'].includes(b.status) && KSI.can('theatre.booking.manage')
           ? `<button class="action-btn action-edit" onclick="thOpenBooking(${b.id})">Edit</button>` : ''}
-        ${!b.bill && ['booked', 'cleared'].includes(b.status) && KSI.can('theatre.booking.manage')
+        ${!b.bill && b.status === 'cleared' && KSI.can('theatre.booking.manage')
           ? `<button class="action-btn action-status" onclick="thRaiseBill(${b.id}, this)">Raise bill</button>` : ''}
         ${!b.may_operate && ['booked', 'cleared'].includes(b.status) && KSI.can('theatre.booking.defer_payment')
           ? `<button class="action-btn action-edit" onclick="thOpenDefer(${b.id})">Emergency</button>` : ''}
@@ -562,7 +563,7 @@ function thRenderQueue(queueId, countId, bookings, onSelect, badge) {
         <div class="diag-report-queue-patient">${KSI.esc(b.patient.full_name)}${uiFastTrackTag(b)}</div>
         <div class="diag-report-queue-proc">${KSI.esc(b.surgery?.name || 'Procedure')} — ${KSI.esc(thEye(b.eye))}</div>
         <div class="diag-report-queue-meta">${badge(b)}<span>${KSI.fmtDateTime(b.scheduled_for)}</span></div>
-        ${b.may_operate ? '' : '<div class="muted-note">Bill not settled</div>'}
+        ${b.may_operate || b.status === 'booked' ? '' : `<div class="muted-note">${b.bill ? 'Awaiting payment at the cashier' : 'Bill not settled'}</div>`}
       </div>`).join('')
     : '<div class="muted-note" style="padding:20px;text-align:center">Nothing here at the moment.</div>';
 }
@@ -595,7 +596,8 @@ function thRenderPreopPanel() {
       ${uiBadge('theatreStatus', b.status)}
     </div>
     ${uiPatientCard(b.patient)}
-    ${b.may_operate ? '' : `<div class="alert alert-warning">The bill is not settled. Take payment, or allow the case through as an emergency on the booking screen.</div>`}
+    ${b.status === 'booked' ? '<div class="muted-note" style="margin:8px 0">Clearing the patient sends the bill to the cashier. The patient moves to In Theatre once it is paid.</div>'
+      : b.may_operate ? '' : `<div class="alert alert-warning">Cleared — waiting for payment${b.bill ? ` of ${KSI.esc(b.bill.bill_no)} at the cashier` : ''}. The patient moves to In Theatre once it is paid, or once an emergency is allowed through on the booking screen.</div>`}
     ${p.status === 'on_hold' ? `<div class="alert alert-warning">On hold: ${KSI.esc(p.hold_reason || '')}</div>` : ''}
     ${locked ? '<div class="cl-lock-note">This assessment can no longer be changed. Add an addendum instead.</div>' : ''}
 
@@ -692,7 +694,8 @@ async function thSavePreop(button, clear) {
     try {
       const result = await KSI.put(`theatre/bookings/${TH.current.id}/preop`, { ...thPreopPayload(), clear });
       TH.current = result.booking;
-      showToast(clear ? 'Cleared for theatre' : 'Saved', `${result.booking.booking_no}`, 'success');
+      showToast(clear ? 'Cleared for theatre' : 'Saved', clear && result.booking.bill && !result.booking.may_operate
+        ? `${result.booking.booking_no} — bill ${result.booking.bill.bill_no} sent to the cashier.` : `${result.booking.booking_no}`, 'success');
       await thLoadPreop();
       thRenderPreopPanel();
     } catch (error) {

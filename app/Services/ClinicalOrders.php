@@ -616,9 +616,12 @@ final class ClinicalOrders
                 'price_item_id' => $in->int("$p.price_item_id", 1, 2147483647),
                 'eye' => $in->enum("$p.eye", self::EYES),
                 'urgency' => $in->enum("$p.urgency", ['elective', 'urgent', 'emergency']) ?? 'elective',
+                // The theatre booking is made for this date when the consultation is completed.
+                'booking_date' => $in->date("$p.booking_date", Format::localToday()),
                 'indication' => $in->text("$p.indication", 500),
             ];
-            foreach (['price_item_id' => 'Choose the procedure.', 'eye' => 'Choose which eye.', 'indication' => 'Give the indication.'] as $field => $message) {
+            foreach (['price_item_id' => 'Choose the procedure.', 'eye' => 'Choose which eye.', 'booking_date' => 'Choose the booking date.',
+                      'indication' => 'Give the indication.'] as $field => $message) {
                 if ($row[$field] === null && !$in->hasError("$p.$field")) {
                     $in->error("$p.$field", $message);
                 }
@@ -640,19 +643,24 @@ final class ClinicalOrders
         Database::execute("DELETE FROM surgery_recommendations WHERE consultation_id = :c AND status = 'draft'", ['c' => $consultationId]);
         foreach ($rows as $row) {
             Database::execute(
-                "INSERT INTO surgery_recommendations (patient_id, visit_id, consultation_id, price_item_id, eye, urgency, indication_enc, status, created_at, created_by)
-                 VALUES (:p, :v, :c, :item, :eye, :u, :ind, 'draft', UTC_TIMESTAMP(3), :by)",
+                "INSERT INTO surgery_recommendations (patient_id, visit_id, consultation_id, price_item_id, eye, urgency, booking_date, indication_enc, status, created_at, created_by)
+                 VALUES (:p, :v, :c, :item, :eye, :u, :date, :ind, 'draft', UTC_TIMESTAMP(3), :by)",
                 [
                     'p' => (int) $visit['patient_id'], 'v' => (int) $visit['id'], 'c' => $consultationId, 'item' => $row['price_item_id'],
-                    'eye' => $row['eye'], 'u' => $row['urgency'], 'ind' => Crypto::encrypt((string) $row['indication'], 'surgery_recommendations.indication'),
+                    'eye' => $row['eye'], 'u' => $row['urgency'], 'date' => $row['booking_date'], 'ind' => Crypto::encrypt((string) $row['indication'], 'surgery_recommendations.indication'),
                     'by' => $userId,
                 ]
             );
         }
     }
 
-    public static function submitSurgery(int $consultationId, int $userId): int
+    /**
+     * Submits the recommendations and books each one into theatre on the date the doctor chose,
+     * with that doctor as the surgeon. Theatre can still change the booking afterwards.
+     */
+    public static function submitSurgery(int $consultationId, AuthContext $ctx): int
     {
+        $userId = $ctx->userId;
         $drafts = Database::all("SELECT id FROM surgery_recommendations WHERE consultation_id = :c AND status = 'draft' ORDER BY id FOR UPDATE", ['c' => $consultationId]);
         foreach ($drafts as $draft) {
             $key = Format::localDateKey();
@@ -662,6 +670,7 @@ final class ClinicalOrders
                   WHERE id = :id",
                 ['no' => sprintf('SRG-%s-%03d', $key, Sequence::next("surgery:$key")), 'by' => $userId, 'id' => (int) $draft['id']]
             );
+            TheatreService::bookRecommendation((int) $draft['id'], $ctx);
         }
         return count($drafts);
     }
@@ -679,18 +688,20 @@ final class ClinicalOrders
         ));
     }
 
-    private const SURGERY_SELECT = "SELECT s.id, s.recommendation_no, s.price_item_id, s.eye, s.urgency, s.indication_enc, s.status, s.recommended_at,
-            pi.name, v.visit_no, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS recommended_by
+    private const SURGERY_SELECT = "SELECT s.id, s.recommendation_no, s.price_item_id, s.eye, s.urgency, s.booking_date, s.indication_enc, s.status, s.recommended_at,
+            pi.name, v.visit_no, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS recommended_by, tb.booking_no
        FROM surgery_recommendations s
        JOIN price_items pi ON pi.id = s.price_item_id
        JOIN visits v ON v.id = s.visit_id
-       LEFT JOIN users u ON u.id = s.recommended_by";
+       LEFT JOIN users u ON u.id = s.recommended_by
+       LEFT JOIN theatre_bookings tb ON tb.recommendation_id = s.id";
 
     private static function presentSurgery(array $rows): array
     {
         return array_map(static fn (array $r) => [
             'id' => (int) $r['id'], 'recommendation_no' => $r['recommendation_no'], 'price_item_id' => (int) $r['price_item_id'], 'name' => $r['name'],
-            'eye' => $r['eye'], 'urgency' => $r['urgency'], 'indication' => Crypto::decrypt($r['indication_enc'], 'surgery_recommendations.indication'),
+            'eye' => $r['eye'], 'urgency' => $r['urgency'], 'booking_date' => $r['booking_date'], 'booking_no' => $r['booking_no'],
+            'indication' => Crypto::decrypt($r['indication_enc'], 'surgery_recommendations.indication'),
             'status' => $r['status'], 'recommended_at' => Format::utc($r['recommended_at']), 'recommended_by' => $r['recommended_by'] ?: null,
             'visit_no' => $r['visit_no'],
         ], $rows);

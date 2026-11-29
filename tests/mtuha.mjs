@@ -48,7 +48,7 @@ check('and stored encrypted', sql(
 const surgical = await doctorVisit(`Surgical${run}`, '2');
 const surgeryItem = (await get('prices?category=surgery')).items.find(i => i.is_active);
 await post(`ophthalmology/visits/${surgical.visit.id}/complete`, {
-  ...consultation, surgery: [{ price_item_id: surgeryItem.id, eye: 'right', urgency: 'elective', indication: 'Mature cataract' }],
+  ...consultation, surgery: [{ price_item_id: surgeryItem.id, eye: 'right', urgency: 'elective', indication: 'Mature cataract', booking_date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Dar_es_Salaam' }).format(new Date(Date.now() + 3 * 86400000)) }],
 });
 
 // ─── Main MTUHA register ──────────────────────────────────────────────────

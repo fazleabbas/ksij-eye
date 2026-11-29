@@ -33,6 +33,8 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `postop-layout-browser.mjs` | Post-Op: case list with filters and last/next review; a case opens with its reviews and New Post-Op Visit on the left, the review on the right, filling the screen |
 | `diagnostic-prescriptions.mjs` | A diagnostic report prescribes medicine: sent with the report, pharmacy review, billed, paid, handed over; only once per report; can be added within the correction window |
 | `diagnostic-prescriptions-browser.mjs` | The Medicines section on the report screen, and what was sent shown after saving |
+| `theatre-billing-flow.mjs` | The doctor books theatre from the consultation on a chosen date; clearing at Pre-Op sends the bill to the cashier; the patient reaches Intra-Op once paid (or allowed through as an emergency); hold and cancellation leave the bill alone |
+| `booking-date-browser.mjs` | The Booking date on the doctor's surgery and procedure rows |
 | `theatre-worklists-browser.mjs` | Pre-Op lists only patients waiting for clearance and In Theatre only those waiting for their operation; the "Sent" switch shows those already moved on |
 | `diagnostic-payment-browser.mjs` | A diagnostic report needs the test paid (or No charge approved; free tests are exempt): refused before check-in, while unpaid and while No charge waits; on screen the unpaid test explains why |
 | `walkin-approvals.mjs` | A walk-in counter-sale bill (no patient) can be discounted, cancelled and refunded; the refund is found by bill, receipt or EXT number; a walk-in's approval, attachment, receipt, pharmacy order and external spectacle order all open |

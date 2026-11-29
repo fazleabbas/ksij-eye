@@ -67,7 +67,7 @@ const OPH_FORM = {
     // Surgery and procedures are saved as one list; the doctor sees them on separate cards.
     const isProcedure = x => opts.surgery_items.find(it => it.id === Number(x.price_item_id))?.category === 'procedure';
     const recommended = record?.surgery || [];
-    const surgeryDraft = x => ({ price_item_id: x.price_item_id, eye: x.eye, urgency: x.urgency, indication: x.indication || '' });
+    const surgeryDraft = x => ({ price_item_id: x.price_item_id, eye: x.eye, urgency: x.urgency, booking_date: x.booking_date || '', indication: x.indication || '' });
     this.orders.surgery = drafts('surgery').filter(x => !isProcedure(x)).map(surgeryDraft);
     this.orders.procedures = drafts('surgery').filter(isProcedure).map(surgeryDraft);
     this.submitted.investigations = (record?.investigations || []).filter(x => x.status !== 'draft');
@@ -204,7 +204,7 @@ const OPH_FORM = {
 
     const submitted = this.submitted[kind].map(x => `<div class="inv-result-card"><div class="inv-result-header" style="cursor:default">
       <div><div style="font-size:12px;font-weight:700">${KSI.esc(x.name)} · ${KSI.esc(uiLabel('eye', x.eye))}</div>
-        <div class="text-xs text-muted">${KSI.esc(x.request_no || x.recommendation_no || '')} · ${KSI.esc(isInv ? uiLabel('priority', x.priority) : uiLabel('urgency', x.urgency))}${x.bill_no ? ` · Bill ${KSI.esc(x.bill_no)}` : ''}</div>
+        <div class="text-xs text-muted">${KSI.esc(x.request_no || x.recommendation_no || '')} · ${KSI.esc(isInv ? uiLabel('priority', x.priority) : uiLabel('urgency', x.urgency))}${x.bill_no ? ` · Bill ${KSI.esc(x.bill_no)}` : ''}${!isInv && x.booking_no ? ` · Theatre ${KSI.esc(x.booking_no)}` : ''}${!isInv && x.booking_date ? ` · Booked for ${KSI.esc(KSI.fmtDate(x.booking_date))}` : ''}</div>
         <div class="text-xs">${KSI.esc(isInv ? x.reason : x.indication)}</div></div>
       ${isInv && x.result_ready
         ? `<div style="display:flex;gap:6px;align-items:center"><span class="badge badge-complete">Result ready</span>${KSI.can('ophthalmology.results.view')
@@ -225,7 +225,7 @@ const OPH_FORM = {
           : ['Urgency', `<select class="form-select" data-field="${field('urgency')}" onchange="${update('urgency')}"${dis}>${options(['elective', 'urgent', 'emergency'], row.urgency, v => uiLabel('urgency', v))}</select>`],
         isInv
           ? ['Preferred date', `<input type="date" class="form-input" data-field="${field('preferred_date')}" value="${KSI.esc(row.preferred_date || '')}" onchange="${update('preferred_date')}"${dis}>`]
-          : ['', ''],
+          : ['Booking date <span class="required">*</span>', `<input type="date" class="form-input" min="${uiToday()}" data-field="${field('booking_date')}" value="${KSI.esc(row.booking_date || '')}" onchange="${update('booking_date')}"${dis}>`],
         [isInv ? 'Clinical reason' : 'Indication', `<input class="form-input" maxlength="500" data-field="${field(isInv ? 'reason' : 'indication')}" value="${KSI.esc((isInv ? row.reason : row.indication) || '')}" oninput="${update(isInv ? 'reason' : 'indication')}"${dis}>`],
       ];
       return `<div class="cl-order-row">
@@ -242,7 +242,7 @@ const OPH_FORM = {
   addOrder(kind) {
     this.orders[kind].push(kind === 'investigations'
       ? { price_item_id: '', eye: '', priority: 'routine', preferred_date: '', reason: '' }
-      : { price_item_id: '', eye: '', urgency: 'elective', indication: '' });
+      : { price_item_id: '', eye: '', urgency: 'elective', booking_date: '', indication: '' });
     this.renderOrders(kind);
     if (kind === 'surgery') this.renderOrders('procedures');
     clMarkDirty('ophthalmology');
@@ -276,7 +276,7 @@ const OPH_FORM = {
         price_item_id: blank(o.price_item_id), eye: blank(o.eye), priority: o.priority, preferred_date: blank(o.preferred_date), reason: blank(o.reason),
       })),
       surgery: [...this.orders.surgery, ...this.orders.procedures]
-        .map(o => ({ price_item_id: blank(o.price_item_id), eye: blank(o.eye), urgency: o.urgency, indication: blank(o.indication) })),
+        .map(o => ({ price_item_id: blank(o.price_item_id), eye: blank(o.eye), urgency: o.urgency, booking_date: blank(o.booking_date), indication: blank(o.indication) })),
     };
   },
 

@@ -81,6 +81,7 @@ const surgeryItem = options.surgery_items.find(i => i.category === 'surgery');
 const procedureItem = options.surgery_items.find(i => i.category === 'procedure');
 const drug = options.drugs[0];
 const base = { provisional_icd_ids: [icd.id], final_icd_ids: [icd.id] };
+const bookingDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Dar_es_Salaam' }).format(new Date(Date.now() + 5 * 86400000));
 
 const both = await doctorVisit(`Orders${run}`, '3');
 await expectError('a prescription line needs a medicine or a name',
@@ -88,17 +89,18 @@ await expectError('a prescription line needs a medicine or a name',
 await post(`ophthalmology/visits/${both.visit.id}/complete`, {
   ...base,
   surgery: [
-    { price_item_id: surgeryItem.id, eye: 'right', urgency: 'elective', indication: 'Mature cataract' },
-    { price_item_id: procedureItem.id, eye: 'left', urgency: 'urgent', indication: 'Raised pressure' },
+    { price_item_id: surgeryItem.id, eye: 'right', urgency: 'elective', indication: 'Mature cataract', booking_date: bookingDate },
+    { price_item_id: procedureItem.id, eye: 'left', urgency: 'urgent', indication: 'Raised pressure', booking_date: bookingDate },
   ],
   prescription: { items: [
     { drug_id: drug.id, quantity: 1, dose: '1 drop', frequency: 'BD' },
     { outside_name: 'Imported Eye Gel 10g', quantity: 2, dose: 'thin layer', frequency: 'ON' },
   ] },
 });
-const recommendations = (await get('theatre/recommendations')).recommendations.filter(r => r.patient.id === both.patient.id);
-check('surgery and procedure both reach Theatre', recommendations.some(r => r.surgery.id === surgeryItem.id)
-  && recommendations.some(r => r.surgery.id === procedureItem.id), JSON.stringify(recommendations.map(r => r.surgery.name)));
+// Both are booked into Theatre on the date the doctor chose (see theatre-billing-flow.mjs).
+const booked = (await get('theatre/bookings?scope=bookings')).bookings.filter(b => b.patient.id === both.patient.id);
+check('surgery and procedure both reach Theatre', booked.some(b => b.surgery?.id === surgeryItem.id)
+  && booked.some(b => b.procedures.some(p => p.price_item_id === procedureItem.id)), JSON.stringify(booked.map(b => b.booking_no)));
 
 const queue = (await get('pharmacy/orders?scope=queue')).orders;
 const order = queue.find(o => o.customer?.reference === both.patient.reg_no || o.patient?.id === both.patient.id);

@@ -223,8 +223,8 @@ final class OphthalmologyController extends ClinicalStageController
         if ($count = ClinicalOrders::submitInvestigations($recordId, $ctx->userId)) {
             $parts[] = "$count investigation" . ($count === 1 ? '' : 's') . ' sent to the cashier';
         }
-        if ($count = ClinicalOrders::submitSurgery($recordId, $ctx->userId)) {
-            $parts[] = "$count surgery recommendation" . ($count === 1 ? '' : 's');
+        if ($count = ClinicalOrders::submitSurgery($recordId, $ctx)) {
+            $parts[] = "$count surgery booking" . ($count === 1 ? '' : 's') . ' made in theatre';
         }
         if (ClinicalOrders::activateFollowUp('ophthalmology', $recordId, $ctx->userId)) {
             $parts[] = 'follow-up booked for reception';

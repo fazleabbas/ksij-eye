@@ -95,7 +95,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" id="oph-surg-add" onclick="OPH_FORM.addOrder('surgery')">Recommend surgery</button>
               </div>
               <div data-collect="skip" data-field="surgery" id="oph-surg"></div>
-              <div class="cl-note">Theatre booking picks up recommended surgery.</div>
+              <div class="cl-note">Completing the consultation books the surgery into theatre on the date chosen.</div>
             </div>
 
             <div class="clinical-card" data-lock="correct" id="oph-proc-card">
@@ -103,7 +103,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" id="oph-proc-add" onclick="OPH_FORM.addOrder('procedures')">Recommend procedure</button>
               </div>
               <div data-collect="skip" id="oph-proc"></div>
-              <div class="cl-note">Procedures are booked in Theatre, like surgery.</div>
+              <div class="cl-note">Completing the consultation books the procedure into theatre on the date chosen.</div>
             </div>
 
             <div class="oph-step"><span class="oph-step-no">7</span>Referral</div>

@@ -139,6 +139,10 @@ final class TheatreController
     public function raiseBill(Request $request, array $params): array
     {
         $ctx = Auth::require();
+        // The bill is raised when the patient is cleared at pre-op; this only re-raises one the cashier cancelled since.
+        if (Database::value('SELECT status FROM theatre_bookings WHERE id = :id', ['id' => (int) $params['id']]) === 'booked') {
+            throw HttpException::conflict('not_cleared', 'The bill is sent to the cashier when the patient is cleared at pre-op.');
+        }
         $booking = TheatreService::raiseBill((int) $params['id'], $ctx);
         Audit::log('theatre', 'theatre.bill_raised',
             "Raised the bill for {$booking['booking_no']} — {$booking['bill']['bill_no']}", 'theatre_booking', $booking['booking_no']);
@@ -176,7 +180,8 @@ final class TheatreController
         $preop = TheatreService::savePreop((int) $params['id'], $this->preopInput($request), $clear, $ctx);
         $booking = TheatreService::find((int) $params['id']);
         Audit::log('theatre', $clear ? 'theatre.preop_cleared' : 'theatre.preop_saved',
-            ($clear ? 'Cleared for theatre: ' : 'Recorded the pre-op assessment for ') . $booking['booking_no'],
+            ($clear ? 'Cleared for theatre: ' : 'Recorded the pre-op assessment for ') . $booking['booking_no']
+                . ($clear && $booking['bill'] !== null ? " — bill {$booking['bill']['bill_no']} with the cashier" : ''),
             'theatre_booking', $booking['booking_no']);
         return ['preop' => $preop, 'booking' => TheatreService::show((int) $params['id'], $ctx)];
     }

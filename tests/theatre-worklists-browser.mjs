@@ -24,11 +24,14 @@ async function newCase(name) {
 const waiting = await newCase('Waiting');
 const cleared = await newCase('Cleared');
 const operated = await newCase('Operated');
-for (const c of [cleared, operated]) {
+const unpaid = await newCase('Unpaid');
+for (const c of [cleared, operated, unpaid]) {
   api.sql(`INSERT INTO theatre_preop_assessments (booking_id, patient_id, status, completed_at, completed_by, created_by)
            VALUES (${c.booking.id}, ${c.patient.id}, 'cleared', UTC_TIMESTAMP(3) - INTERVAL 3 DAY, ${admin.id}, ${admin.id})`);
 }
-api.sql(`UPDATE theatre_bookings SET status = 'cleared' WHERE id = ${cleared.booking.id}`);
+// Cleared and allowed through (as if paid); the other cleared one still waits at the cashier.
+api.sql(`UPDATE theatre_bookings SET status = 'cleared', bill_deferred = 1 WHERE id = ${cleared.booking.id}`);
+api.sql(`UPDATE theatre_bookings SET status = 'cleared' WHERE id = ${unpaid.booking.id}`);
 api.sql(`UPDATE theatre_bookings SET status = 'post_op' WHERE id = ${operated.booking.id}`);
 
 await launch(9513);
@@ -62,6 +65,7 @@ await evaluate(`showModule('theatre-intraop')`);
 await waitUntil(`document.getElementById('th-op-queue').textContent.includes('Cleared Flow${run}')`, 15000, 'theatre queue');
 check('In Theatre lists the cleared patient', await listed('th-op-queue', 'Cleared'));
 check('but not the patient already sent to post-op', !(await listed('th-op-queue', 'Operated')));
+check('nor the cleared patient whose bill is not paid yet', !(await listed('th-op-queue', 'Unpaid')));
 await stage('th-op', 'sent');
 check('"Sent to post-op" lists the operated patient', await listed('th-op-queue', 'Operated'));
 check('and not the one still waiting for theatre', !(await listed('th-op-queue', 'Cleared')));

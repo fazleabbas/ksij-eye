@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Audit;
 use App\Core\AuthContext;
 use App\Core\Crypto;
 use App\Core\Database;
@@ -15,7 +16,8 @@ use App\Core\Sequence;
  *
  * The case status lives on the booking and only moves forward —
  * booked → cleared → in_theatre → post_op → discharged — with cancellation decided in the
- * approval queue. Surgery waits for the bill unless an emergency case is explicitly allowed
+ * approval queue. Clearing the patient at pre-op sends the bill to the cashier; the patient
+ * reaches the Intra-Op queue once it is paid, unless an emergency case is explicitly allowed
  * through. Clinical free text is encrypted; measurements stay plain so they can be reported on.
  */
 final class TheatreService
@@ -71,6 +73,10 @@ final class TheatreService
             default => Database::in('s', self::OPEN_STATUSES),
         };
         $where = ["b.status IN ($in)"];
+        if ($scope === 'theatre' && !$sent) {
+            // A cleared patient waits at the cashier until the bill is paid (or the emergency is allowed through).
+            $where[] = "(b.status <> 'cleared' OR b.bill_deferred = 1 OR bill.status IN ('paid', 'exempted'))";
+        }
         if ($scope === 'bookings' && ($filters['status'] ?? '') !== '' && in_array($filters['status'], self::OPEN_STATUSES, true)) {
             $where = ['b.status = :status'];
             $params = ['status' => $filters['status']];
@@ -351,6 +357,44 @@ final class TheatreService
         });
     }
 
+    /**
+     * Books a recommendation from the doctor's consultation for the date the doctor chose, with
+     * that doctor as the surgeon. A surgery goes on the booking as the surgery, a procedure as a
+     * procedure line. Older recommendations without a date are left for Theatre to book by hand.
+     */
+    public static function bookRecommendation(int $recommendationId, AuthContext $ctx): ?array
+    {
+        $r = Database::one(
+            "SELECT r.id, r.patient_id, r.visit_id, r.price_item_id, r.eye, r.booking_date, pi.category
+               FROM surgery_recommendations r JOIN price_items pi ON pi.id = r.price_item_id
+              WHERE r.id = :id AND r.status = 'recommended'",
+            ['id' => $recommendationId]
+        );
+        if ($r === null || $r['booking_date'] === null
+            || Database::value('SELECT 1 FROM theatre_bookings WHERE recommendation_id = :id', ['id' => $recommendationId])) {
+            return null;
+        }
+        $isProcedure = $r['category'] === 'procedure';
+        $scheduled = (new \DateTimeImmutable($r['booking_date'] . ' 08:00:00', new \DateTimeZone(Format::LOCAL_TZ)))
+            ->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        $booking = self::book([
+            'patient_id' => (int) $r['patient_id'],
+            'visit_id' => (int) $r['visit_id'],
+            'recommendation_id' => (int) $r['id'],
+            'surgery_item_id' => $isProcedure ? null : (int) $r['price_item_id'],
+            'procedures' => $isProcedure ? [['price_item_id' => (int) $r['price_item_id'], 'quantity' => 1]] : [],
+            'eye' => $r['eye'],
+            'surgeon_user_id' => $ctx->userId,
+            'theatre_room_id' => null,
+            'scheduled_for' => $scheduled,
+            'timing' => 'later',
+            'biometry' => null,
+        ], $ctx);
+        Audit::log('theatre', 'theatre.booked',
+            "Booked {$booking['booking_no']} from the doctor's consultation for {$r['booking_date']}", 'theatre_booking', $booking['booking_no']);
+        return $booking;
+    }
+
     public static function update(int $id, array $data, AuthContext $ctx): array
     {
         return Database::transaction(function () use ($id, $data, $ctx): array {
@@ -581,16 +625,7 @@ final class TheatreService
                     updated_by = :by, row_version = row_version + 1 WHERE id = :id",
             ['by' => $ctx->userId, 'id' => $bookingId]
         );
-        if ($booking['bill_id'] !== null) {
-            $bill = BillingService::lockBill((int) $booking['bill_id']);
-            if (in_array($bill['status'], ['pending', 'discount_requested'], true)) {
-                Database::execute(
-                    "UPDATE bills SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(3), cancelled_by = :by,
-                            updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1 WHERE id = :id",
-                    ['by' => $ctx->userId, 'by2' => $ctx->userId, 'id' => (int) $bill['id']]
-                );
-            }
-        }
+        // The bill is left as it is (client's choice): the cashier cancels or refunds it through the usual requests.
         if ($booking['recommendation_id'] !== null) {
             Database::execute(
                 "UPDATE surgery_recommendations SET status = 'cancelled', updated_at = UTC_TIMESTAMP(3), row_version = row_version + 1
@@ -735,20 +770,19 @@ final class TheatreService
                             row_version = row_version + 1 WHERE id = :id AND status = 'booked'",
                     ['by' => $ctx->userId, 'id' => $bookingId]
                 );
+                // Cleared: the bill goes to the cashier. One raised before (or kept after a hold) is not raised again.
+                if ($booking['bill_id'] === null) {
+                    self::raiseBill($bookingId, $ctx);
+                }
             }
             return self::preop($bookingId, $ctx);
         });
     }
 
-    /** Payment, consent, safety checks and cataract biometry all have to line up. */
+    /** Consent, safety checks and cataract biometry all have to line up. Payment comes after clearance. */
     private static function assertClearable(array $booking, array $data): void
     {
         $errors = [];
-        $paid = $booking['bill_id'] !== null
-            && in_array((string) Database::value('SELECT status FROM bills WHERE id = :id', ['id' => (int) $booking['bill_id']]), ['paid', 'exempted'], true);
-        if (!$paid && !(bool) $booking['bill_deferred']) {
-            $errors['payment'] = 'The bill is not settled. Either take payment, or allow this emergency case through without it.';
-        }
         if (empty($data['consent_given'])) {
             $errors['consent_given'] = 'Consent has to be given before the patient can be cleared.';
         }
