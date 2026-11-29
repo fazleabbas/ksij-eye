@@ -15,6 +15,7 @@ const ST = {
   deliveries: [],
   current: null,       // record open in a modal
   editing: null,       // requisition being written on the form page
+  editingFrom: null,   // page to go back to when the form closes
   reqItems: [],        // lines on the requisition form
   quoteItems: [],      // lines on the quotation form
   editingQuote: null,
@@ -59,19 +60,41 @@ function stItemsCell(record) {
 async function stOpenRequisitionForm() {
   await stOptions();
   stFillFilters();
+  // Reached from the menu rather than an Edit button: don't carry an unfinished edit over.
+  if (ST.editing && !ST.editOpening) {
+    ST.editing = null;
+    ST.editingFrom = null;
+    ST.reqItems = [];
+  }
+  ST.editOpening = false;
   if (!ST.editing) stResetRequisitionForm();
 }
 
 function stNewRequisition() {
   ST.editing = null;
+  ST.editingFrom = null;
   ST.reqItems = [];
   showModule('stores-requisition-form');
   stResetRequisitionForm();
 }
 
+// A requisition already sent to the store is changed by the Store Manager: no draft, and a
+// reason is required when it is someone else's.
+const stStoreEditing = () => ST.editing?.status === 'submitted';
+const stStoreEditNeedsReason = () => stStoreEditing() && ST.editing.created_by_id !== KSI.user?.id;
+
 function stResetRequisitionForm() {
+  const storeEdit = stStoreEditing();
+  const pageTitle = ST.editing ? (storeEdit ? 'Change Requisition' : 'Edit Requisition') : 'New Requisition';
+  document.getElementById('st-req-page-title').textContent = pageTitle;
+  document.getElementById('st-req-page-crumb').textContent = pageTitle;
   document.getElementById('st-req-form-title').textContent = ST.editing
-    ? `Requisition ${ST.editing.requisition_no}` : 'What does your department need?';
+    ? `Requisition ${ST.editing.requisition_no}${storeEdit ? ` · ${ST.editing.department} · raised by ${ST.editing.created_by}` : ''}`
+    : 'What does your department need?';
+  document.getElementById('st-req-save-draft').classList.toggle('hidden', storeEdit);
+  document.getElementById('st-req-send').textContent = storeEdit ? 'Save changes' : 'Send to the store';
+  document.getElementById('st-req-edit-reason-group').classList.toggle('hidden', !stStoreEditNeedsReason());
+  document.getElementById('st-req-edit-reason').value = '';
   admFillSelect('st-req-department', 'Choose a department', (ST.options?.departments || []).map(d => [d.id, d.name]));
   const mine = (ST.options?.departments || []).find(d => d.name === KSI.user?.department);
   document.getElementById('st-req-department').value = ST.editing?.department_id || mine?.id || '';
@@ -136,19 +159,33 @@ async function stSaveRequisition(button, submit) {
     items: ST.reqItems.map(i => ({ item_id: i.item_id, quantity: i.quantity, remarks: i.remarks })),
     submit,
   };
+  const storeEdit = stStoreEditing();
+  if (stStoreEditNeedsReason()) {
+    payload.edit_reason = document.getElementById('st-req-edit-reason').value.trim();
+    if (!payload.edit_reason) {
+      KSI.showFieldErrors(page, { edit_reason: 'Say why you are changing this requisition — the department will see it.' });
+      return;
+    }
+  }
   await admBusy(button, async () => {
     try {
       const { requisition } = ST.editing
         ? await KSI.put(`stores/requisitions/${ST.editing.id}`, { ...payload, row_version: ST.editing.row_version })
         : await KSI.post('stores/requisitions', payload);
-      ST.editing = null;
-      ST.reqItems = [];
-      showToast(submit ? 'Sent to the store' : 'Draft saved', requisition.requisition_no, 'success');
-      showModule('stores-my-requisitions');
+      showToast(storeEdit ? 'Requisition changed' : submit ? 'Sent to the store' : 'Draft saved', requisition.requisition_no, 'success');
+      stLeaveRequisitionForm();
     } catch (error) {
       KSI.reportError(error, page, 'Could not save the requisition');
     }
   });
+}
+
+function stLeaveRequisitionForm() {
+  const back = ST.editingFrom || 'stores-my-requisitions';
+  ST.editing = null;
+  ST.editingFrom = null;
+  ST.reqItems = [];
+  showModule(back);
 }
 
 // ─── My requisitions ──────────────────────────────────────────────────────
@@ -198,9 +235,17 @@ function stRenderMine() {
   </tr>`).join('');
 }
 
-async function stEditRequisition(id) {
+async function stEditRequisition(id, from = 'stores-my-requisitions') {
   const { requisition } = await KSI.get(`stores/requisitions/${id}`);
+  if (requisition.status === 'submitted' && !KSI.can('requisitions.manage')) {
+    showToast('Already with the store', 'Only the store can change it now.', 'warning');
+    return;
+  }
+  closeModal('modal-store-requisition');
+  await stOptions();
   ST.editing = requisition;
+  ST.editingFrom = from;
+  ST.editOpening = true;
   ST.reqItems = requisition.items.map(i => ({
     item_id: i.item_id, name: i.name, unit: i.unit, in_store: i.in_store, quantity: i.qty_requested, remarks: i.remarks,
   }));
@@ -251,6 +296,7 @@ function stRenderRequests() {
     <td>
       <div class="row-actions">
         <button class="action-btn action-view" onclick="stOpenRequisition(${r.id})">${r.status === 'submitted' ? 'Decide' : 'Issue'}</button>
+        ${r.status === 'submitted' ? `<button class="action-btn action-edit" onclick="stEditRequisition(${r.id}, 'stores-requisition-requests')">Edit</button>` : ''}
       </div>
     </td>
   </tr>`).join('');
@@ -272,6 +318,8 @@ async function stOpenRequisition(id) {
       <span class="muted-note">${KSI.fmtDateTime(requisition.created_at)}</span>
     </div>
     ${requisition.remarks ? `<div class="cl-note">${KSI.esc(requisition.remarks)}</div>` : ''}
+    ${requisition.store_edit_reason ? `<div class="alert alert-info">Changed by the store — ${KSI.esc(requisition.store_edited_by || '')}
+      · ${KSI.fmtDateTime(requisition.store_edited_at)}: ${KSI.esc(requisition.store_edit_reason)}</div>` : ''}
     ${requisition.decision_reason ? `<div class="alert alert-warning">Note from the store: ${KSI.esc(requisition.decision_reason)}</div>` : ''}
 
     <div class="table-wrap" style="margin-top:12px">
@@ -319,6 +367,7 @@ async function stOpenRequisition(id) {
     <button class="btn btn-secondary" onclick="closeModal('modal-store-requisition')">Close</button>
     <button class="btn btn-secondary" onclick="stPrintRequisition()">Print</button>
     ${deciding ? `
+      <button class="btn btn-secondary" onclick="stEditRequisition(${requisition.id}, 'stores-requisition-requests')">Edit</button>
       <button class="btn btn-danger" onclick="stDecideRequisition(this, 'rejected')">Refuse</button>
       <button class="btn btn-primary" onclick="stDecideRequisition(this, 'approved')">Approve</button>` : ''}
     ${issuing ? `<button class="btn btn-primary" onclick="stIssueRequisition(this)">Issue the goods</button>` : ''}`;

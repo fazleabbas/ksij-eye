@@ -3,11 +3,11 @@
     <div id="module-stores-requisition-form" class="hidden st-page">
       <div class="page-header">
         <div>
-          <div class="page-title">New Requisition</div>
+          <div class="page-title" id="st-req-page-title">New Requisition</div>
           <div class="page-breadcrumb">
             <span>Requisition</span>
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-            <span class="crumb-active">New Requisition</span>
+            <span class="crumb-active" id="st-req-page-crumb">New Requisition</span>
           </div>
         </div>
       </div>
@@ -42,10 +42,14 @@
             <label class="form-label" for="st-req-remarks">Remarks</label>
             <textarea class="form-input" rows="2" id="st-req-remarks" maxlength="500" placeholder="Anything the storekeeper should know"></textarea>
           </div>
+          <div class="form-group hidden" data-field="edit_reason" id="st-req-edit-reason-group">
+            <label class="form-label" for="st-req-edit-reason">Why are you changing this requisition? <span class="required">*</span></label>
+            <textarea class="form-input" rows="2" id="st-req-edit-reason" maxlength="500" placeholder="The department will see this note"></textarea>
+          </div>
           <div class="modal-footer" style="padding:16px 0 0">
-            <button class="btn btn-secondary" onclick="showModule('stores-my-requisitions')">Cancel</button>
-            <button class="btn btn-secondary" onclick="stSaveRequisition(this, false)">Save draft</button>
-            <button class="btn btn-primary" onclick="stSaveRequisition(this, true)">Send to the store</button>
+            <button class="btn btn-secondary" onclick="stLeaveRequisitionForm()">Cancel</button>
+            <button class="btn btn-secondary" id="st-req-save-draft" onclick="stSaveRequisition(this, false)">Save draft</button>
+            <button class="btn btn-primary" id="st-req-send" onclick="stSaveRequisition(this, true)">Send to the store</button>
           </div>
         </div>
       </div>

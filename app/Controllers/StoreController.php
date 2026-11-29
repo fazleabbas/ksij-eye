@@ -187,9 +187,25 @@ final class StoreController
     public function updateRequisition(Request $request, array $params): array
     {
         $ctx = Auth::require();
-        $data = $this->requisitionInput($request) + ['row_version' => (int) ($request->all()['row_version'] ?? 0)];
-        $submit = (bool) ($request->all()['submit'] ?? false);
+        $body = $request->all();
+        $extra = Validator::make($body)->string('edit_reason', false, 500)->validate();
+        $data = $this->requisitionInput($request) + [
+            'row_version' => (int) ($body['row_version'] ?? 0),
+            'edit_reason' => $extra['edit_reason'] ?? null,
+        ];
+        $submit = (bool) ($body['submit'] ?? false);
         $requisition = StoreService::saveRequisition((int) $params['id'], $data, $submit, $ctx);
+        if (array_key_exists('changes', $requisition)) {
+            $changes = $requisition['changes'];
+            unset($requisition['changes']);
+            Audit::log('stores', 'requisition.store_edited',
+                "Store changed requisition {$requisition['requisition_no']}"
+                . ($changes === [] ? '' : ': ' . implode('; ', $changes))
+                . " — reason: {$requisition['store_edit_reason']}",
+                'requisition', $requisition['requisition_no'],
+                ['changes' => $changes, 'reason' => $requisition['store_edit_reason']]);
+            return ['requisition' => $requisition];
+        }
         Audit::log('stores', $submit ? 'requisition.submitted' : 'requisition.updated',
             ($submit ? 'Submitted requisition ' : 'Updated requisition ') . $requisition['requisition_no'],
             'requisition', $requisition['requisition_no']);

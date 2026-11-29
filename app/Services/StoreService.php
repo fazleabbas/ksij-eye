@@ -306,11 +306,13 @@ final class StoreService
 
     private const REQUISITION_SELECT = "SELECT r.*, d.name AS department_name,
                 TRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)) AS created_by_name,
-                TRIM(CONCAT_WS(' ', du.first_name, du.last_name)) AS decided_by_name
+                TRIM(CONCAT_WS(' ', du.first_name, du.last_name)) AS decided_by_name,
+                TRIM(CONCAT_WS(' ', eu.first_name, eu.last_name)) AS store_edited_by_name
            FROM store_requisitions r
            JOIN departments d ON d.id = r.department_id
            JOIN users cu ON cu.id = r.created_by
-           LEFT JOIN users du ON du.id = r.decided_by";
+           LEFT JOIN users du ON du.id = r.decided_by
+           LEFT JOIN users eu ON eu.id = r.store_edited_by";
 
     public static function listRequisitions(array $filters, AuthContext $ctx): array
     {
@@ -375,6 +377,10 @@ final class StoreService
             'decision_reason' => $r['decision_reason'],
             'created_at' => Format::utc($r['created_at']),
             'created_by' => $r['created_by_name'],
+            'created_by_id' => (int) $r['created_by'],
+            'store_edited_at' => Format::utc($r['store_edited_at']),
+            'store_edited_by' => $r['store_edited_by_name'],
+            'store_edit_reason' => $r['store_edit_reason'],
             'row_version' => (int) $r['row_version'],
         ];
     }
@@ -410,9 +416,17 @@ final class StoreService
         ];
     }
 
+    /**
+     * Raise or change a requisition. The person who raised it may change it while it is a draft
+     * or waiting at the store; the Store Manager (requisitions.manage) may also change one that
+     * has been sent, before it is decided — and must say why when it is someone else's. Returns
+     * the requisition plus 'changes' (readable lines for the audit log) when the store edited it.
+     */
     public static function saveRequisition(?int $id, array $data, bool $submit, AuthContext $ctx): array
     {
         return Database::transaction(function () use ($id, $data, $submit, $ctx): array {
+            $storeEdit = false;
+            $before = [];
             if ($id === null) {
                 $key = Format::localDateKey();
                 $id = Database::insert(
@@ -437,15 +451,29 @@ final class StoreService
                 if ((int) $existing['row_version'] !== (int) ($data['row_version'] ?? 0)) {
                     throw HttpException::conflict('stale', 'Someone else changed this requisition. Reload and try again.');
                 }
+                $storeEdit = $existing['status'] === 'submitted' && (int) $existing['created_by'] !== $ctx->userId;
+                $reason = trim((string) ($data['edit_reason'] ?? ''));
+                if ($storeEdit && $reason === '') {
+                    throw HttpException::validation(['edit_reason' => 'Say why you are changing this requisition — the department will see it.']);
+                }
+                if ($storeEdit) {
+                    $before = ['row' => $existing, 'items' => self::requisitionItems($id)];
+                }
                 Database::execute(
                     'UPDATE store_requisitions SET department_id = :dept, priority = :priority, remarks = :remarks,
                             status = :status, submitted_at = COALESCE(submitted_at, :submitted),
+                            store_edited_at = IF(:store_edit = 1, UTC_TIMESTAMP(3), store_edited_at),
+                            store_edited_by = IF(:store_edit2 = 1, :editor, store_edited_by),
+                            store_edit_reason = IF(:store_edit3 = 1, :reason, store_edit_reason),
                             updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
                       WHERE id = :id',
                     [
                         'dept' => $data['department_id'], 'priority' => $data['priority'], 'remarks' => $data['remarks'],
-                        'status' => $submit ? 'submitted' : $existing['status'],
+                        // A requisition already with the store stays with the store.
+                        'status' => $submit || $existing['status'] === 'submitted' ? 'submitted' : $existing['status'],
                         'submitted' => $submit ? gmdate('Y-m-d H:i:s') : null,
+                        'store_edit' => (int) $storeEdit, 'store_edit2' => (int) $storeEdit, 'store_edit3' => (int) $storeEdit,
+                        'editor' => $ctx->userId, 'reason' => $storeEdit ? $reason : null,
                         'by' => $ctx->userId, 'id' => $id,
                     ]
                 );
@@ -457,8 +485,51 @@ final class StoreService
                     ['r' => $id, 'i' => $line['item_id'], 'q' => $line['quantity'], 'm' => $line['remarks'] ?? null]
                 );
             }
-            return self::findRequisition($id);
+            $requisition = self::findRequisition($id);
+            if ($storeEdit) {
+                $requisition['changes'] = self::requisitionChanges($before, $requisition);
+            }
+            return $requisition;
         });
+    }
+
+    /** Readable list of what the store changed, for the audit log. */
+    private static function requisitionChanges(array $before, array $after): array
+    {
+        $changes = [];
+        $row = $before['row'];
+        if ((int) $row['department_id'] !== $after['department_id']) {
+            $from = (string) Database::value('SELECT name FROM departments WHERE id = :id', ['id' => (int) $row['department_id']]);
+            $changes[] = "department {$from} → {$after['department']}";
+        }
+        if ($row['priority'] !== $after['priority']) {
+            $changes[] = "priority {$row['priority']} → {$after['priority']}";
+        }
+        if ((string) $row['remarks'] !== (string) $after['remarks']) {
+            $changes[] = 'remarks changed';
+        }
+        $old = [];
+        foreach ($before['items'] as $item) {
+            $old[$item['item_id']] = $item;
+        }
+        $new = [];
+        foreach ($after['items'] as $item) {
+            $new[$item['item_id']] = $item;
+            $was = $old[$item['item_id']] ?? null;
+            if ($was === null) {
+                $changes[] = "added {$item['name']} ×{$item['qty_requested']}";
+            } elseif ($was['qty_requested'] !== $item['qty_requested']) {
+                $changes[] = "{$item['name']} {$was['qty_requested']} → {$item['qty_requested']}";
+            } elseif ((string) $was['remarks'] !== (string) $item['remarks']) {
+                $changes[] = "{$item['name']} note changed";
+            }
+        }
+        foreach ($old as $itemId => $item) {
+            if (!isset($new[$itemId])) {
+                $changes[] = "removed {$item['name']} ×{$item['qty_requested']}";
+            }
+        }
+        return $changes;
     }
 
     /** The approver may cut quantities back; a reason is required if anything changes or is refused. */
