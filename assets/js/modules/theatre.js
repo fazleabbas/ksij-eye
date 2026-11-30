@@ -950,11 +950,14 @@ function thMedicineEditor(prefix) {
 async function thRenderMeds(prefix) {
   const body = document.getElementById(`th-${prefix}-meds`);
   if (!body) return;
+  // The medicine list comes from the clinical options, open to every signed-in clinician. The pharmacy's
+  // options need the pharmacy permission, which surgeons do not have, and left their picker empty.
   if (!TH.drugs) {
-    try { TH.drugs = (await KSI.get('pharmacy/options', {}, { trackActivity: false })).drugs; } catch { TH.drugs = []; }
+    try { TH.drugs = (await KSI.get('clinical/options', {}, { trackActivity: false })).drugs || []; }
+    catch (error) { showToast('Medicines', error.message || 'Could not load the medicine list.', 'error'); }
   }
   const chosen = TH.meds.map(m => m.drug_id);
-  admFillSelect(`th-${prefix}-drug`, 'Add a medicine', TH.drugs.filter(d => !chosen.includes(d.id)).map(d => [d.id, d.name]));
+  admFillSelect(`th-${prefix}-drug`, 'Add a medicine', (TH.drugs || []).filter(d => !chosen.includes(d.id)).map(d => [d.id, d.name]));
   body.innerHTML = TH.meds.length
     ? TH.meds.map((m, index) => `<tr>
         <td>${KSI.esc(m.name)}</td>
