@@ -128,10 +128,28 @@ final class ClinicalInput
         return $value;
     }
 
-    /** Snellen visual acuity, CF (with distance), HM, PL, NPL or Ø (no eye). */
+    /** Visual acuity: a value from the list (CF, HM, PL, NPL, Ø = no eye …), or one typed by hand. */
     public function va(string $path): ?string
     {
-        return $this->enum($path, ClinicalService::VA_VALUES);
+        $value = $this->raw($path);
+        if (self::blank($value)) {
+            return null;
+        }
+        $typed = is_string($value) ? trim((string) preg_replace('/\s+/u', ' ', $value)) : '';
+        foreach (ClinicalService::VA_VALUES as $known) {
+            if (mb_strtolower($known) === mb_strtolower($typed)) {
+                return $known;
+            }
+        }
+        if (mb_strlen($typed) > 20) {
+            $this->error($path, 'Use at most 20 characters.');
+            return null;
+        }
+        if (!preg_match('/^[\p{L}\p{N} \/.+\-(),@]+$/u', $typed)) {
+            $this->error($path, 'Use only letters, numbers and / . + - ( ) , @');
+            return null;
+        }
+        return $typed;
     }
 
     public function bool(string $path): bool

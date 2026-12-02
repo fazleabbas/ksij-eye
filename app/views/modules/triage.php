@@ -89,11 +89,11 @@
                   <thead><tr><th>Measurement</th><th>Right Eye (OD)</th><th>Left Eye (OS)</th></tr></thead>
                   <tbody>
                     <tr><td>Unaided VA</td>
-                      <td><select class="eye-input" data-field="va_unaided_right" data-options="va"></select></td>
-                      <td><select class="eye-input" data-field="va_unaided_left" data-options="va"></select></td></tr>
+                      <td><select class="eye-input" data-field="va_unaided_right" data-options="va" data-custom="20"></select></td>
+                      <td><select class="eye-input" data-field="va_unaided_left" data-options="va" data-custom="20"></select></td></tr>
                     <tr><td>Aided VA</td>
-                      <td><select class="eye-input" data-field="va_aided_right" data-options="va"></select></td>
-                      <td><select class="eye-input" data-field="va_aided_left" data-options="va"></select></td></tr>
+                      <td><select class="eye-input" data-field="va_aided_right" data-options="va" data-custom="20"></select></td>
+                      <td><select class="eye-input" data-field="va_aided_left" data-options="va" data-custom="20"></select></td></tr>
                     <tr class="cl-paed-va" style="display:none"><td>Paediatric VA</td>
                       <td><input type="text" class="eye-input" maxlength="40" data-field="paed_va_right" placeholder="e.g. Fix &amp; follow, CSM"></td>
                       <td><input type="text" class="eye-input" maxlength="40" data-field="paed_va_left" placeholder="e.g. Teller 20/130"></td></tr>

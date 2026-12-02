@@ -20,6 +20,7 @@ run "stock report api"    node stock-report.mjs
 run "stock report browser" node stock-report-browser.mjs
 run "copy to final"       node copy-to-final-browser.mjs
 run "test colours"        node test-colours-browser.mjs
+run "va typing"           node va-typing-browser.mjs
 run "multi rx browser"    node multi-rx-browser.mjs
 run "self approval"       node self-approval.mjs
 run "searchable dropdowns" node searchable-select-browser.mjs

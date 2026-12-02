@@ -27,8 +27,8 @@
                   <thead><tr><th>Measurement</th><th>Right Eye (OD)</th><th>Left Eye (OS)</th></tr></thead>
                   <tbody>
                     <tr><td>VA</td>
-                      <td><select class="eye-input" data-field="va_right" data-options="va"></select></td>
-                      <td><select class="eye-input" data-field="va_left" data-options="va"></select></td></tr>
+                      <td><select class="eye-input" data-field="va_right" data-options="va" data-custom="20"></select></td>
+                      <td><select class="eye-input" data-field="va_left" data-options="va" data-custom="20"></select></td></tr>
                     <tr class="cl-paed-va" style="display:none"><td>Paediatric VA</td>
                       <td><input type="text" class="eye-input" maxlength="40" data-field="paed_va_right" placeholder="e.g. Fix &amp; follow, CSM"></td>
                       <td><input type="text" class="eye-input" maxlength="40" data-field="paed_va_left" placeholder="e.g. Teller 20/130"></td></tr>
@@ -58,7 +58,7 @@
 <?php foreach ([['sph', 'SPH', '+0.00', 'dioptre'], ['cyl', 'CYL', '-0.00', 'dioptre'], ['axis', 'AXIS', '°', ''], ['cva', 'Corrected VA', '', 'va'], ['add', 'ADD', '+0.00', 'dioptre']] as [$key, $label, $placeholder, $format]): ?>
                     <tr><td><?= $label ?></td>
 <?php foreach (['right', 'left'] as $eye): $field = "refractions.$kind.{$key}_$eye"; ?>
-                      <td><?php if ($format === 'va'): ?><select class="refr-input" data-field="<?= $field ?>" data-options="va"></select><?php else: ?><input class="refr-input" inputmode="decimal" data-field="<?= $field ?>" placeholder="<?= $placeholder ?>"<?= $format ? ' data-format="dioptre"' : '' ?>><?php endif; ?></td>
+                      <td><?php if ($format === 'va'): ?><select class="refr-input" data-field="<?= $field ?>" data-options="va" data-custom="20"></select><?php else: ?><input class="refr-input" inputmode="decimal" data-field="<?= $field ?>" placeholder="<?= $placeholder ?>"<?= $format ? ' data-format="dioptre"' : '' ?>><?php endif; ?></td>
 <?php endforeach; ?>
                     </tr>
 <?php endforeach; ?>

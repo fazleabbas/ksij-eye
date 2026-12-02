@@ -63,7 +63,10 @@ function clFill(root, data) {
     const value = clGetPath(data || {}, el.dataset.field);
     if (el.type === 'checkbox') el.checked = !!value;
     else if (el.type === 'radio') el.checked = value != null && String(value) === el.value;
-    else el.value = value == null ? '' : clFormat(value, el.dataset.format);
+    else {
+      if (el.dataset.custom) ssAddOption(el, value);
+      el.value = value == null ? '' : clFormat(value, el.dataset.format);
+    }
   });
   clSyncCards(root);
 }

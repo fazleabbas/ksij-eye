@@ -4,6 +4,7 @@
 // app and without changing the screens: the original <select> stays in the page (hidden)
 // and remains the source of truth. Picking an option sets it and fires its change event,
 // so each screen's own onchange code runs exactly as before. Short lists stay as they are.
+// data-custom="20" also lets a value be typed that is not in the list (at most 20 characters).
 // A select can opt out with data-plain, or opt in below the threshold with data-searchable.
 
 const SS_MIN_OPTIONS = 8;
@@ -13,6 +14,7 @@ const SS = { open: null, highlight: -1 };
 
 function ssWanted(select) {
   if (select.multiple || select.dataset.plain !== undefined || select.dataset.ss === 'on') return false;
+  if (select.dataset.custom) return true;
   if (SS_SKIP_CLASSES.some(c => select.classList.contains(c))) return false;
   return select.dataset.searchable !== undefined || select.options.length > SS_MIN_OPTIONS;
 }
@@ -56,6 +58,20 @@ function ssEnhance(select) {
   ssRefresh(select);
 }
 
+/** Makes a typed value choosable; a value already listed is left as it is. */
+function ssAddOption(select, value) {
+  if (value == null || value === '' || [...select.options].some(o => o.value === String(value))) return;
+  select.add(new Option(String(value), String(value)));
+}
+
+/** The typed text as a value of its own, when the list takes typed values and does not have it. */
+function ssTyped() {
+  const { select, panel } = SS.open;
+  const text = panel.querySelector('.ss-search').value.trim().replace(/\s+/g, ' ');
+  if (!select.dataset.custom || !text) return null;
+  return [...select.options].some(o => o.value.toLowerCase() === text.toLowerCase()) ? null : new Option(`Use “${text}”`, text);
+}
+
 function ssRefresh(select) {
   const display = select._ssDisplay;
   if (!display) return;
@@ -73,11 +89,13 @@ function ssOpen(select) {
   if (select.disabled) return;
   const panel = document.createElement('div');
   panel.className = 'ss-panel';
-  panel.innerHTML = '<input type="text" class="ss-search" placeholder="Type to search…" autocomplete="off"><div class="ss-list" role="listbox"></div>';
+  panel.innerHTML = '<input type="text" class="ss-search" autocomplete="off"><div class="ss-list" role="listbox"></div>';
   document.body.appendChild(panel);
   SS.open = { select, panel };
   ssPosition();
   const search = panel.querySelector('.ss-search');
+  search.placeholder = select.dataset.custom ? 'Choose, or type a value…' : 'Type to search…';
+  if (select.dataset.custom) search.maxLength = Number(select.dataset.custom);
   search.addEventListener('input', () => { SS.highlight = 0; ssRenderList(); });
   search.addEventListener('keydown', ssKeys);
   ssRenderList(true);
@@ -103,7 +121,13 @@ function ssPosition() {
 function ssMatches() {
   const { select, panel } = SS.open;
   const words = panel.querySelector('.ss-search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return [...select.options].filter(o => words.every(w => o.textContent.toLowerCase().includes(w)));
+  const listed = [...select.options].filter(o => words.every(w => o.textContent.toLowerCase().includes(w)));
+  const exact = select.dataset.custom && words.length
+    ? listed.findIndex(o => o.value.toLowerCase() === words.join(' ')) : -1;
+  if (exact > 0) listed.unshift(...listed.splice(exact, 1));   // "6/6" before "6/60"
+  const typed = ssTyped();
+  // Typed text comes first, so Enter keeps what was typed rather than a near match.
+  return typed ? [typed, ...listed] : listed;
 }
 
 function ssRenderList(scrollToSelected = false) {
@@ -148,6 +172,7 @@ function ssChoose(option) {
   if (!option || option.disabled) return;
   const select = SS.open.select;
   ssClose();
+  if (select.dataset.custom) ssAddOption(select, option.value);
   if (select.value !== option.value) {
     select.value = option.value;
     select.dispatchEvent(new Event('input', { bubbles: true }));

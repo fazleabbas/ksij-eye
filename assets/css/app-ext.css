@@ -313,3 +313,6 @@ td .visit-id { white-space: nowrap; }
 /* Diagnostic tests: one colour per test (set in diagnostics.js) */
 .diag-test-badge { display: inline-block; padding: 2px 9px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 600;
   print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+
+/* VA boxes inside the eye tables: centred and the same height as the other cells */
+.ss-display.eye-input, .ss-display.refr-input { text-align: center; min-height: 0; height: auto; }
