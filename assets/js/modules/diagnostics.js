@@ -129,6 +129,7 @@ function diagRenderBookings() {
     <td>${diagProcedureCell(b)}</td>
     <td>${KSI.esc(diagEyeLabel(b.eye))}</td>
     <td>
+      ${uiDayNo(b)}
       <div>${KSI.fmtDateTime(b.scheduled_for)}</div>
       <div class="muted-note">${KSI.esc(b.booking_no)}</div>
     </td>
@@ -206,6 +207,7 @@ async function diagOpenEdit(id) {
   const local = new Date(booking.scheduled_for);
   document.getElementById('diag-sched-date').value = local.toISOString().slice(0, 10);
   document.getElementById('diag-sched-time').value = local.toTimeString().slice(0, 5);
+  diagDayCount();
   diagRenderProcedureChips();
   diagRenderProcedureDetails();
   diagStaffNote();
@@ -311,6 +313,12 @@ function diagToggleSubtype(index, valueId, checked) {
 function diagTimingChanged() {
   const later = uiRadioValue('diag-timing') === 'later';
   document.getElementById('diag-schedule-fields').style.display = later ? '' : 'none';
+  diagDayCount();
+}
+
+function diagDayCount() {
+  const date = uiRadioValue('diag-timing') === 'later' ? document.getElementById('diag-sched-date').value : uiToday();
+  uiDayCount(document.getElementById('diag-day-count'), 'diagnostics', date, DIAG.patient?.id, DIAG.editing?.id);
 }
 
 /** Wired the first time the booking form is opened. */
@@ -333,6 +341,7 @@ function diagSetupPatientPicker() {
     DIAG.patient = patient;
     document.getElementById('diag-patient-card').innerHTML = uiPatientCard(patient);
     document.getElementById('diag-patient-search').value = patient.full_name;
+    diagDayCount();
   });
 }
 
@@ -370,7 +379,7 @@ async function diagSaveBooking(button) {
         const { bookings } = await KSI.post('diagnostics/bookings', {
           ...payload, patient_id: DIAG.patient.id, procedures: DIAG.procedures,
         });
-        showToast('Booking created', `${bookings.length} test${bookings.length > 1 ? 's' : ''} booked for ${DIAG.patient.full_name}`, 'success');
+        showToast('Booking created', `${bookings.length} test${bookings.length > 1 ? 's' : ''} booked for ${DIAG.patient.full_name}${bookings[0]?.day_no ? ` — number ${bookings[0].day_no} on ${KSI.fmtDate(bookings[0].scheduled_for)}` : ''}`, 'success');
       }
       closeModal('modal-diag-booking');
       await diagLoadBookings();

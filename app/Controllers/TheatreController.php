@@ -96,6 +96,13 @@ final class TheatreController
 
     // ─── Bookings ────────────────────────────────────────────────────────
 
+    /** How many patients are booked on a day, and the number this patient has or would get. */
+    public function day(Request $request): array
+    {
+        return ['day' => \App\Services\BookingDay::summary('theatre', (string) $request->query('date'),
+            (int) $request->query('patient_id'), (int) $request->query('booking_id'))];
+    }
+
     public function index(Request $request): array
     {
         $scope = in_array($request->query('scope'), ['bookings', 'preop', 'theatre', 'postop', 'history'], true)

@@ -26,7 +26,7 @@ final class DiagnosticService
     /** Bookings still on the desk's working list. */
     public const OPEN_STATUSES = ['scheduled', 'arrived', 'cancellation_requested'];
 
-    private const BOOKING_SELECT = "SELECT b.id, b.booking_no, b.source, b.request_id, b.eye, b.scheduled_for, b.timing, b.remark_enc,
+    private const BOOKING_SELECT = "SELECT b.id, b.booking_no, b.source, b.request_id, b.eye, b.scheduled_for, b.day_no, b.timing, b.remark_enc,
                 b.status, b.bill_id, b.arrived_at, b.completed_at, b.cancelled_at, b.row_version, b.created_at, b.visit_id,
                 b.price_item_id, b.laser_type_id, b.patient_id,
                 pi.name AS procedure_name, pi.unit_price, pi.is_laser,
@@ -135,6 +135,7 @@ final class DiagnosticService
                 ? ['id' => null, 'name' => 'Reception — no referring doctor']
                 : ['id' => (int) $r['referring_user_id'], 'name' => $r['referring_name']],
             'scheduled_for' => Format::utc($r['scheduled_for']),
+            'day_no' => $r['day_no'] === null ? null : (int) $r['day_no'],
             'timing' => $r['timing'],
             'remark' => Crypto::decrypt($r['remark_enc'], 'diagnostic_bookings.remark'),
             'status' => $r['status'],
@@ -203,7 +204,7 @@ final class DiagnosticService
     private static function insertBooking(array $values, int $userId): int
     {
         $key = Format::localDateKey();
-        return Database::insert(
+        $id = Database::insert(
             'INSERT INTO diagnostic_bookings (booking_no, patient_id, visit_id, source, request_id, price_item_id, laser_type_id, eye,
                                               referring_user_id, scheduled_for, timing, remark_enc, status, created_at, created_by)
              VALUES (:no, :patient, :visit, :source, :request, :item, :laser, :eye, :referring, :scheduled, :timing, :remark, :status, UTC_TIMESTAMP(3), :by)',
@@ -217,6 +218,8 @@ final class DiagnosticService
                 'status' => 'scheduled', 'by' => $userId,
             ]
         );
+        BookingDay::assign('diagnostic', $id);
+        return $id;
     }
 
     private static function replaceSubtypes(int $bookingId, array $ids): void
@@ -252,6 +255,7 @@ final class DiagnosticService
                     'by' => $ctx->userId, 'id' => $id,
                 ]
             );
+            BookingDay::assign('diagnostic', $id);
             if ($data['laser_type_id'] !== null) {
                 self::replaceSubtypes($id, $data['laser_subtype_ids'] ?? []);
             }

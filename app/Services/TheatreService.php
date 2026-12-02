@@ -25,7 +25,7 @@ final class TheatreService
     public const OPEN_STATUSES = ['booked', 'cleared', 'in_theatre', 'post_op', 'cancellation_requested'];
     public const TEAM_ROLES = ['surgeon', 'assistant', 'anaesthetist', 'scrub_nurse', 'anaesthesia_nurse', 'runner'];
 
-    private const BOOKING_SELECT = "SELECT b.id, b.booking_no, b.status, b.eye, b.scheduled_for, b.timing, b.total_amount,
+    private const BOOKING_SELECT = "SELECT b.id, b.booking_no, b.status, b.eye, b.scheduled_for, b.day_no, b.timing, b.total_amount,
                 b.patient_id, b.visit_id, b.recommendation_id, b.surgery_item_id, b.surgeon_user_id, b.theatre_room_id,
                 b.bill_id, b.bill_deferred, b.defer_reason_enc, b.cancelled_at, b.discharged_at, b.discharge_remarks_enc,
                 b.created_at, b.row_version,
@@ -173,6 +173,7 @@ final class TheatreService
             'theatre_room' => $r['theatre_room'],
             'theatre_room_id' => $r['theatre_room_id'] === null ? null : (int) $r['theatre_room_id'],
             'scheduled_for' => Format::utc($r['scheduled_for']),
+            'day_no' => $r['day_no'] === null ? null : (int) $r['day_no'],
             'timing' => $r['timing'],
             'total_amount' => (float) $r['total_amount'],
             'visit_id' => $r['visit_id'] === null ? null : (int) $r['visit_id'],
@@ -355,6 +356,7 @@ final class TheatreService
                     'scheduled' => $data['scheduled_for'], 'timing' => $data['timing'], 'status' => 'booked', 'by' => $ctx->userId,
                 ]
             );
+            BookingDay::assign('theatre', $bookingId);
             self::replaceProcedures($bookingId, $data['procedures'] ?? []);
             self::saveBiometry($bookingId, $data['biometry'] ?? null, $ctx->userId);
             self::recalculateTotal($bookingId);
@@ -428,6 +430,7 @@ final class TheatreService
                     'by' => $ctx->userId, 'id' => $id,
                 ]
             );
+            BookingDay::assign('theatre', $id);
             self::replaceProcedures($id, $data['procedures'] ?? []);
             self::saveBiometry($id, $data['biometry'] ?? null, $ctx->userId);
             self::recalculateTotal($id);

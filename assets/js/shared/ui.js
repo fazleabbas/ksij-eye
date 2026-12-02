@@ -297,6 +297,31 @@ function uiPatientCard(patient, actionHtml = '') {
   </div>`;
 }
 
+/**
+ * Shows under a booking date how many patients are booked that day and this patient's number.
+ * kind: 'diagnostics' or 'theatre'. Silent for staff who may not see those bookings.
+ */
+async function uiDayCount(el, kind, date, patientId, bookingId) {
+  if (!el) return;
+  const request = el._dayRequest = (el._dayRequest || 0) + 1;
+  el.textContent = '';
+  if (!date || !KSI.can(`${kind === 'theatre' ? 'theatre' : 'diagnostics'}.booking.view`)) return;
+  try {
+    const { day } = await KSI.get(`${kind}/day`, { date, patient_id: patientId || '', booking_id: bookingId || '' }, { trackActivity: false });
+    if (request !== el._dayRequest) return;
+    const booked = `${day.booked} patient${day.booked === 1 ? '' : 's'} booked on ${uiDate(day.date)}`;
+    el.textContent = day.already_booked
+      ? `${booked}. This patient is number ${day.number}.`
+      : `${booked}. ${patientId ? 'This patient' : 'The next patient'} will be number ${day.number}.`;
+  } catch (error) {
+    if (request === el._dayRequest) el.textContent = '';
+  }
+}
+
+function uiDayNo(booking) {
+  return booking.day_no ? `<div class="day-no">No. ${booking.day_no}</div>` : '';
+}
+
 function uiFileSize(bytes) {
   if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
   return Math.max(1, Math.round(bytes / 1024)) + ' KB';

@@ -316,3 +316,7 @@ td .visit-id { white-space: nowrap; }
 
 /* VA boxes inside the eye tables: centred and the same height as the other cells */
 .ss-display.eye-input, .ss-display.refr-input { text-align: center; min-height: 0; height: auto; }
+
+/* Booking numbers for the day */
+.day-no { font-weight: 700; color: var(--teal); }
+.day-count { font-weight: 600; color: var(--teal); margin-top: 6px; min-height: 18px; }

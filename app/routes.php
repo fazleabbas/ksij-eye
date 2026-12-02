@@ -158,6 +158,7 @@ return static function (Router $r): void {
     $r->add('GET',  '/diagnostics/options',                    [DiagnosticController::class, 'options'],             'diagnostics.booking.view');
     // The desk list is polled while the screen is open: must not count as user activity.
     $r->add('GET',  '/diagnostics/bookings',                   [DiagnosticController::class, 'index'],               'diagnostics.booking.view', touch: false);
+    $r->add('GET',  '/diagnostics/day',                        [DiagnosticController::class, 'day'],                 'diagnostics.booking.view', touch: false);
     $r->add('POST', '/diagnostics/bookings',                   [DiagnosticController::class, 'store'],               'diagnostics.booking.manage');
     $r->add('GET',  '/diagnostics/bookings/{id}',              [DiagnosticController::class, 'show'],                'diagnostics.booking.view');
     $r->add('PUT',  '/diagnostics/bookings/{id}',              [DiagnosticController::class, 'update'],              'diagnostics.booking.manage');
@@ -214,6 +215,7 @@ return static function (Router $r): void {
     $r->add('GET',  '/theatre/patients/{id}/biometry',    [TheatreController::class, 'latestBiometry'],      'theatre.booking.manage');
     $r->add('GET',  '/theatre/recommendations',           [TheatreController::class, 'recommendations'],     'theatre.booking.view');
     $r->add('GET',  '/theatre/bookings',                  [TheatreController::class, 'index'],               'theatre.booking.view', touch: false);
+    $r->add('GET',  '/theatre/day',                       [TheatreController::class, 'day'],                 'theatre.booking.view', touch: false);
     $r->add('POST', '/theatre/bookings',                  [TheatreController::class, 'store'],               'theatre.booking.manage');
     $r->add('GET',  '/theatre/bookings/{id}',             [TheatreController::class, 'show'],                'theatre.booking.view');
     $r->add('PUT',  '/theatre/bookings/{id}',             [TheatreController::class, 'update'],              'theatre.booking.manage');

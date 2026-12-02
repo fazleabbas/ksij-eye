@@ -225,8 +225,8 @@ const OPH_FORM = {
           ? ['Priority', `<select class="form-select" data-field="${field('priority')}" onchange="${update('priority')}"${dis}>${options(['routine', 'urgent'], row.priority, v => uiLabel('priority', v))}</select>`]
           : ['Urgency', `<select class="form-select" data-field="${field('urgency')}" onchange="${update('urgency')}"${dis}>${options(['elective', 'urgent', 'emergency'], row.urgency, v => uiLabel('urgency', v))}</select>`],
         isInv
-          ? ['Preferred date', `<input type="date" class="form-input" data-field="${field('preferred_date')}" value="${KSI.esc(row.preferred_date || '')}" onchange="${update('preferred_date')}"${dis}>`]
-          : ['Booking date <span class="required">*</span>', `<input type="date" class="form-input" min="${uiToday()}" data-field="${field('booking_date')}" value="${KSI.esc(row.booking_date || '')}" onchange="${update('booking_date')}"${dis}>`],
+          ? ['Preferred date', `<input type="date" class="form-input" data-field="${field('preferred_date')}" value="${KSI.esc(row.preferred_date || '')}" onchange="${update('preferred_date')};OPH_FORM.dayCount(this, 'diagnostics')"${dis}><div class="day-count"></div>`]
+          : ['Booking date <span class="required">*</span>', `<input type="date" class="form-input" min="${uiToday()}" data-field="${field('booking_date')}" value="${KSI.esc(row.booking_date || '')}" onchange="${update('booking_date')};OPH_FORM.dayCount(this, 'theatre')"${dis}><div class="day-count"></div>`],
         [isInv ? 'Clinical reason' : 'Indication', `<input class="form-input" maxlength="500" data-field="${field(isInv ? 'reason' : 'indication')}" value="${KSI.esc((isInv ? row.reason : row.indication) || '')}" oninput="${update(isInv ? 'reason' : 'indication')}"${dis}>`],
       ];
       return `<div class="cl-order-row">
@@ -238,6 +238,9 @@ const OPH_FORM = {
     document.getElementById(prefix).innerHTML = submitted + rows
       || `<div class="text-xs text-muted">${{ investigations: 'No investigations requested.', surgery: 'No surgery recommended.',
         procedures: 'No procedure recommended.' }[kind]}</div>`;
+    document.querySelectorAll(`#${prefix} input[type="date"]`).forEach(input => {
+      if (input.value) this.dayCount(input, isInv ? 'diagnostics' : 'theatre');
+    });
   },
 
   addOrder(kind) {
@@ -247,6 +250,11 @@ const OPH_FORM = {
     this.renderOrders(kind);
     if (kind === 'surgery') this.renderOrders('procedures');
     clMarkDirty('ophthalmology');
+  },
+
+  /** Under a date the doctor chose: how many are booked that day, and this patient's number. */
+  dayCount(input, kind) {
+    uiDayCount(input.parentElement.querySelector('.day-count'), kind, input.value, OPH.state.ws?.visit?.patient?.id);
   },
 
   updateOrder(kind, index, field, value) {

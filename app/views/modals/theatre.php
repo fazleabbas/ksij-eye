@@ -72,10 +72,11 @@
           <label class="radio-card"><input type="radio" name="th-timing" value="later" onchange="thTimingChanged()"><div><div class="radio-card-label">Another day</div><div class="radio-card-sub">Give a date and time</div></div></label>
         </div>
       </div>
+      <div class="day-count" id="th-day-count"></div>
       <div class="form-grid" id="th-schedule-fields" style="display:none">
         <div class="form-group" data-field="scheduled_date">
           <label class="form-label" for="th-sched-date">Date <span class="required">*</span></label>
-          <input type="date" class="form-input" id="th-sched-date">
+          <input type="date" class="form-input" id="th-sched-date" onchange="thDayCount()">
         </div>
         <div class="form-group" data-field="scheduled_time">
           <label class="form-label" for="th-sched-time">Time</label>

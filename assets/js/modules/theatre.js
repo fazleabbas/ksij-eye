@@ -148,7 +148,7 @@ function thRenderBookings() {
     <td>${thSurgeryCell(b)}</td>
     <td>${KSI.esc(thEye(b.eye))}</td>
     <td>${KSI.esc(b.surgeon.name)}<div class="muted-note">${KSI.esc(b.theatre_room || '')}</div></td>
-    <td>${KSI.fmtDateTime(b.scheduled_for)}</td>
+    <td>${uiDayNo(b)}${KSI.fmtDateTime(b.scheduled_for)}</td>
     <td>${thBillCell(b)}</td>
     <td>${uiBadge('theatreStatus', b.status)}</td>
     <td>
@@ -259,6 +259,7 @@ function thSetupPatientPicker() {
     TH.visitId = null;
     document.getElementById('th-patient-card').innerHTML = uiPatientCard(patient);
     document.getElementById('th-patient-search').value = patient.full_name;
+    thDayCount();
     thAutoBiometry();
   });
 }
@@ -325,6 +326,12 @@ function thSurgeryChanged() {
 function thTimingChanged() {
   const later = uiRadioValue('th-timing') === 'later';
   document.getElementById('th-schedule-fields').style.display = later ? '' : 'none';
+  thDayCount();
+}
+
+function thDayCount() {
+  const date = uiRadioValue('th-timing') === 'later' ? document.getElementById('th-sched-date').value : uiToday();
+  uiDayCount(document.getElementById('th-day-count'), 'theatre', date, TH.patient?.id, TH.editing?.id);
 }
 
 function thFillBiometry(biometry) {
@@ -433,7 +440,7 @@ async function thSaveBooking(button) {
         const { booking } = await KSI.post('theatre/bookings', {
           ...payload, patient_id: TH.patient.id, recommendation_id: TH.recommendationId || null, visit_id: TH.visitId || null,
         });
-        showToast('Case booked', `${booking.booking_no} — ${booking.patient.full_name}`, 'success');
+        showToast('Case booked', `${booking.booking_no} — ${booking.patient.full_name}${booking.day_no ? ` — number ${booking.day_no} on ${KSI.fmtDate(booking.scheduled_for)}` : ''}`, 'success');
       }
       closeModal('modal-theatre-booking');
       await thRefreshLists();

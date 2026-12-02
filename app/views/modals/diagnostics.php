@@ -51,10 +51,11 @@
         </div>
       </div>
 
+      <div class="day-count" id="diag-day-count"></div>
       <div class="form-grid" id="diag-schedule-fields" style="display:none">
         <div class="form-group">
           <label class="form-label" for="diag-sched-date">Date <span class="required">*</span></label>
-          <input type="date" class="form-input" id="diag-sched-date" data-field="scheduled_date">
+          <input type="date" class="form-input" id="diag-sched-date" onchange="diagDayCount()" data-field="scheduled_date">
         </div>
         <div class="form-group">
           <label class="form-label" for="diag-sched-time">Time</label>
