@@ -71,6 +71,7 @@
                   <label class="form-label">Provisional diagnosis <span class="required">*</span></label>
                   <div data-collect="skip" id="oph-dx-provisional"></div>
                   <textarea class="clinical-textarea" rows="2" maxlength="1000" data-field="provisional_dx_notes" placeholder="Free-text notes (optional)" style="margin-top:8px"></textarea>
+                  <button type="button" class="btn btn-secondary btn-sm" id="oph-dx-copy" style="margin-top:8px;align-self:flex-start" onclick="clCopyToFinal('oph')">Copy to Final</button>
                 </div>
                 <div class="form-group" style="margin:0">
                   <label class="form-label">Final diagnosis <span class="required">*</span></label>

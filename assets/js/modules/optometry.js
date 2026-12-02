@@ -40,6 +40,7 @@ const OPTO_FORM = {
     clFollowUpNote('op', record?.follow_up);
     clChipsSet('op-dx-provisional', clIcdSelected(record?.diagnoses?.provisional), readOnly);
     clChipsSet('op-dx-final', clIcdSelected(record?.diagnoses?.final), readOnly);
+    document.getElementById('op-dx-copy').style.display = readOnly ? 'none' : '';
     clChipsSet('op-lens', (record?.lens_items || []).map(l => ({ id: l.id, label: `${l.name} — ${uiMoney(l.price)}` })), locked);
     this.lensTotal();
     this.mode = ws.mode;

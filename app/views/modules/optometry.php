@@ -114,6 +114,7 @@
                 <div class="form-group" style="margin:0" data-collect="skip">
                   <label class="form-label">Provisional diagnosis (ICD-10) <span class="required">*</span></label>
                   <div id="op-dx-provisional"></div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="op-dx-copy" style="margin-top:8px;align-self:flex-start" onclick="clCopyToFinal('op')">Copy to Final</button>
                 </div>
                 <div class="form-group" style="margin:0" data-collect="skip">
                   <label class="form-label">Final diagnosis (ICD-10)</label>

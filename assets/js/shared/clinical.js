@@ -279,6 +279,36 @@ function clChipsRemove(id, value) {
   chips.onChange?.();
 }
 
+/** Adds the provisional codes and notes to the final diagnosis; whatever is already there stays. */
+function clCopyToFinal(prefix) {
+  const from = CL_CHIPS[`${prefix}-dx-provisional`];
+  const to = CL_CHIPS[`${prefix}-dx-final`];
+  if (to.disabled) return;
+  const form = document.getElementById(`${prefix}-form`);
+  const fromNotes = form.querySelector('[data-field="provisional_dx_notes"]');
+  const toNotes = form.querySelector('[data-field="final_dx_notes"]');
+  const codes = from.ids.filter(id => !to.ids.includes(id));
+  const note = fromNotes?.value.trim() || '';
+  const kept = toNotes?.value.trim() || '';
+  const copyNote = !!note && !kept.includes(note);
+  if (!codes.length && !copyNote) {
+    return showToast('Nothing to copy', from.ids.length || note
+      ? 'The final diagnosis already has everything.' : 'Enter the provisional diagnosis first.', 'info');
+  }
+  const notes = copyNote ? [kept, note].filter(Boolean).join('\n') : kept;
+  if (copyNote && notes.length > toNotes.maxLength) {
+    return showToast('Notes too long', 'The final notes have no room for the provisional notes. Shorten them first.', 'error');
+  }
+  codes.forEach(id => {
+    to.ids.push(id);
+    to.labels[id] = from.labels[id];
+  });
+  if (copyNote) toNotes.value = notes;
+  clChipsRender(`${prefix}-dx-final`);
+  clMarkDirty(to.stage);
+  to.onChange?.();
+}
+
 async function clIcdSearch(text) {
   const { codes } = await KSI.get('clinical/icd10', { q: text });
   return codes.map(c => ({ id: c.id, label: `${c.code} — ${c.description}`, group: c.category || '' }));

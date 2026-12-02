@@ -60,6 +60,7 @@ const OPH_FORM = {
     const locked = ws.mode !== 'edit';
     clChipsSet('oph-dx-provisional', clIcdSelected(record?.diagnoses?.provisional), readOnly);
     clChipsSet('oph-dx-final', clIcdSelected(record?.diagnoses?.final), readOnly);
+    document.getElementById('oph-dx-copy').style.display = readOnly ? 'none' : '';
     clRxSet('oph-rx', record?.prescription, locked);
 
     const drafts = kind => (record?.[kind] || []).filter(x => x.status === 'draft');
