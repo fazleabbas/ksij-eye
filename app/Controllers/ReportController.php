@@ -20,7 +20,8 @@ final class ReportController
         $reports = [];
         foreach (ReportService::REPORTS as $type => $definition) {
             if ($ctx->can($definition['permission'])) {
-                $reports[] = ['type' => $type, 'title' => $definition['title'], 'days' => $definition['days']];
+                $reports[] = ['type' => $type, 'title' => $definition['title'], 'days' => $definition['days'],
+                    'live' => !empty($definition['live'])];
             }
         }
         return [

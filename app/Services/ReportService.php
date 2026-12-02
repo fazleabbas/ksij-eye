@@ -33,6 +33,8 @@ final class ReportService
         'optical' => ['title' => 'Optical Orders', 'permission' => 'reports.view', 'days' => 0],
         'pharmacy' => ['title' => 'Pharmacy', 'permission' => 'reports.view', 'days' => 0],
         'stores' => ['title' => 'Stores and Procurement', 'permission' => 'reports.view', 'days' => 0],
+        // Stock as it stands now: 'live' reports have no period.
+        'stock' => ['title' => 'Stock Report', 'permission' => 'reports.view', 'days' => 0, 'live' => true],
         'mtuha_main' => ['title' => 'Main MTUHA Register', 'permission' => 'mtuha.view', 'days' => 0],
         'mtuha_surgery' => ['title' => 'Surgery MTUHA Register', 'permission' => 'mtuha.view', 'days' => 0],
         'pediatric' => ['title' => 'Pediatric Report', 'permission' => 'mtuha.view', 'days' => 0],
@@ -45,7 +47,9 @@ final class ReportService
         if (!$ctx->can($definition['permission'])) {
             throw new \App\Core\Http\HttpException(403, 'forbidden', 'You cannot see this report.');
         }
-        [$from, $to] = self::period($filters, (int) $definition['days']);
+        [$from, $to] = empty($definition['live'])
+            ? self::period($filters, (int) $definition['days'])
+            : [Format::localToday(), Format::localToday()];
         $report = match ($type) {
             'collections' => self::collections($from, $to, $filters),
             'financial' => self::financial($from, $to, $filters),
@@ -56,6 +60,7 @@ final class ReportService
             'optical' => self::optical($from, $to, $filters),
             'pharmacy' => self::pharmacy($from, $to, $filters),
             'stores' => self::stores($from, $to, $filters),
+            'stock' => self::stock($filters),
             'mtuha_main' => self::mtuhaMain($from, $to, $filters),
             'mtuha_surgery' => self::mtuhaSurgery($from, $to, $filters),
             'pediatric' => self::clinicRegister('pediatric', $from, $to, $filters),
@@ -64,6 +69,7 @@ final class ReportService
         return $report + [
             'type' => $type,
             'title' => $definition['title'],
+            'live' => !empty($definition['live']),
             'from' => $from,
             'to' => $to,
             'generated_at' => Format::utc(gmdate('Y-m-d H:i:s')),
@@ -967,6 +973,100 @@ final class ReportService
         ];
     }
 
+    /**
+     * What the store and the pharmacy hold now, item by item, under Medicine (by form: tablets,
+     * eye drops …, and surgical supplies) and Other (every other store category).
+     * A store item linked to a medicine shares that medicine's line; null means "not kept there".
+     */
+    private static function stock(array $filters): array
+    {
+        $items = Database::all(
+            'SELECT i.name, i.category, i.unit, i.quantity, i.drug_id, d.name AS drug_name, d.dosage_form
+               FROM store_items i LEFT JOIN drugs d ON d.id = i.drug_id
+              WHERE i.is_active = 1 ORDER BY i.id'
+        );
+        $medicines = Database::all(
+            'SELECT d.id, d.name, d.dosage_form, s.quantity
+               FROM pharmacy_stock s JOIN drugs d ON d.id = s.drug_id
+              WHERE d.is_active = 1 OR s.quantity > 0'
+        );
+        $form = static fn (?string $name): string => trim((string) $name) === '' ? 'Other medicines' : trim((string) $name);
+        $lines = [];
+        foreach ($items as $n => $i) {
+            $key = $i['drug_id'] === null ? "item$n" : 'drug' . $i['drug_id'];
+            [$main, $group] = match ($i['category']) {
+                'Medicines' => ['Medicine', $form($i['dosage_form'])],
+                'Surgical Supplies' => ['Medicine', 'Surgical Supplies'],
+                default => ['Other', $i['category'] === 'Other' ? 'Other items' : $i['category']],
+            };
+            $lines[$key] ??= ['main' => $main, 'group' => $group, 'name' => $i['drug_name'] ?? $i['name'],
+                'units' => [], 'search' => '', 'store' => 0, 'pharmacy' => null];
+            $lines[$key]['store'] += (int) $i['quantity'];
+            $lines[$key]['units'][$i['unit']] = true;
+            $lines[$key]['search'] .= ' ' . $i['name'];
+        }
+        foreach ($medicines as $m) {
+            $key = 'drug' . $m['id'];
+            $lines[$key] ??= ['main' => 'Medicine', 'group' => $form($m['dosage_form']), 'name' => $m['name'],
+                'units' => [], 'search' => '', 'store' => null, 'pharmacy' => null];
+            $lines[$key]['pharmacy'] = (int) $m['quantity'];
+        }
+        foreach ($lines as &$line) {
+            $line['item'] = $line['name'] . ($line['units'] === [] ? '' : ' (' . implode(', ', array_keys($line['units'])) . ')');
+        }
+        unset($line);
+        $lines = self::search(array_values($lines), $filters['search'] ?? '', ['item', 'search', 'group', 'main']);
+        usort($lines, static fn (array $a, array $b) => [$a['main'], mb_strtolower($a['group']), mb_strtolower($a['name'])]
+            <=> [$b['main'], mb_strtolower($b['group']), mb_strtolower($b['name'])]);
+
+        $total = static function (string $label, array $set, int $level): array {
+            $sum = static function (string $place) use ($set): ?int {
+                $held = array_filter(array_column($set, $place), static fn ($q) => $q !== null);
+                return $held === [] ? null : array_sum($held);
+            };
+            $store = $sum('store');
+            $pharmacy = $sum('pharmacy');
+            return ['item' => $label, 'store' => $store, 'pharmacy' => $pharmacy,
+                'total' => (int) $store + (int) $pharmacy, 'level' => $level];
+        };
+        $rows = [];
+        foreach (['Medicine', 'Other'] as $main) {
+            $inMain = array_values(array_filter($lines, static fn (array $l) => $l['main'] === $main));
+            if ($inMain === []) {
+                continue;
+            }
+            $rows[] = $total(mb_strtoupper($main), $inMain, 0);
+            foreach (array_unique(array_column($inMain, 'group')) as $group) {
+                $inGroup = array_values(array_filter($inMain, static fn (array $l) => $l['group'] === $group));
+                $rows[] = $total($group, $inGroup, 1);
+                foreach ($inGroup as $l) {
+                    $rows[] = $total($l['item'], [$l], 2);
+                }
+            }
+        }
+        $all = $total('GRAND TOTAL', $lines, 0);
+        if ($lines !== []) {
+            $rows[] = $all;
+        }
+        return [
+            'kpis' => [
+                ['label' => 'Items', 'value' => count($lines)],
+                ['label' => 'In the store', 'value' => (int) $all['store']],
+                ['label' => 'In the pharmacy', 'value' => (int) $all['pharmacy']],
+                ['label' => 'Out of stock in both', 'value' => count(array_filter($lines,
+                    static fn (array $l) => (int) $l['store'] + (int) $l['pharmacy'] === 0))],
+            ],
+            'columns' => [
+                ['key' => 'item', 'label' => 'Category / Item'],
+                ['key' => 'store', 'label' => 'Store', 'number' => true],
+                ['key' => 'pharmacy', 'label' => 'Pharmacy', 'number' => true],
+                ['key' => 'total', 'label' => 'Total', 'number' => true],
+            ],
+            'rows' => $rows,
+            'row_count' => count($lines),
+        ];
+    }
+
     private static function stores(string $from, string $to, array $filters): array
     {
         $range = self::utcRange($from, $to);
@@ -1483,7 +1583,7 @@ final class ReportService
     {
         $out = fopen('php://temp', 'r+');
         fputcsv($out, [$report['title']]);
-        fputcsv($out, ['Period', $report['from'] . ' to ' . $report['to']]);
+        fputcsv($out, empty($report['live']) ? ['Period', $report['from'] . ' to ' . $report['to']] : ['Stock as at', $report['to']]);
         fputcsv($out, ['Produced', $report['generated_at']]);
         fputcsv($out, []);
         foreach ($report['kpis'] as $kpi) {

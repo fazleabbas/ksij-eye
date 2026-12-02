@@ -54,6 +54,8 @@ function rpTypeChanged() {
 /** Only show the filters a report actually uses. */
 function rpShowFilters() {
   const statuses = RP.options?.statuses?.[RP.type] || [];
+  // A live report (stock) shows what there is now, so it has no dates to choose.
+  ['rp-from', 'rp-to'].forEach(id => { document.getElementById(id).style.display = rpDefinition()?.live ? 'none' : ''; });
   const status = document.getElementById('rp-status');
   status.style.display = statuses.length ? '' : 'none';
   if (statuses.length && status.dataset.type !== RP.type) {
@@ -113,6 +115,7 @@ async function rpLoad() {
 function rpCell(row, column) {
   const value = row[column.key];
   if (value === null || value === undefined || value === '') return '—';
+  if (column.number) return Number(value).toLocaleString('en-US');
   if (column.money) return KSI.fmtMoney(value);
   if (column.label_group) return KSI.esc(uiLabel(column.label_group, value));
   return KSI.esc(String(value));
@@ -123,7 +126,7 @@ function rpCell(row, column) {
  * second row; the others span both, so the cells still line up with the data.
  */
 function rpHeadHtml(columns) {
-  if (!columns.some(c => c.group)) return `<tr>${columns.map(c => `<th>${KSI.esc(c.label)}</th>`).join('')}</tr>`;
+  if (!columns.some(c => c.group)) return `<tr>${columns.map(c => `<th${rpAlign(c)}>${KSI.esc(c.label)}</th>`).join('')}</tr>`;
   const top = [];
   columns.forEach(c => {
     const last = top[top.length - 1];
@@ -139,8 +142,9 @@ function rpHeadHtml(columns) {
 function rpRender() {
   const report = RP.report;
   document.getElementById('rp-crumb').textContent = report.title;
-  document.getElementById('rp-period').textContent = `${report.from} to ${report.to}`;
-  document.getElementById('rp-count').textContent = `${report.rows.length} row${report.rows.length === 1 ? '' : 's'}`;
+  document.getElementById('rp-period').textContent = rpPeriod(report);
+  const count = report.row_count ?? report.rows.length;
+  document.getElementById('rp-count').textContent = `${count} row${count === 1 ? '' : 's'}`;
 
   document.getElementById('rp-kpis').innerHTML = report.kpis.map(k => `
     <div class="stat-card">
@@ -164,8 +168,24 @@ function rpRender() {
     admTableMessage('rp-body', report.columns.length, 'Nothing to report for this period.');
     return;
   }
-  document.getElementById('rp-body').innerHTML = report.rows.map(row =>
-    `<tr>${report.columns.map(c => `<td class="${c.money ? 'money' : ''}">${rpCell(row, c)}</td>`).join('')}</tr>`).join('');
+  document.getElementById('rp-body').innerHTML = rpDetailRows(report);
+}
+
+function rpPeriod(report) {
+  return report.live ? `As at ${KSI.fmtDateTime(report.generated_at)}` : `${report.from} to ${report.to}`;
+}
+
+function rpAlign(column) {
+  return column.number ? ' style="text-align:right"' : '';
+}
+
+/** Detail rows; a row with a level is a main total (0), a category total (1) or an item under it (2). */
+function rpDetailRows(report) {
+  const rowStyle = { 0: 'font-weight:700;background:#E6F4F1', 1: 'font-weight:600;background:#F7F8FA' };
+  return report.rows.map(row => `<tr${rowStyle[row.level] ? ` style="${rowStyle[row.level]}"` : ''}>${report.columns.map((c, i) => {
+    const indent = i === 0 && row.level ? ` style="padding-left:${10 + row.level * 18}px"` : rpAlign(c);
+    return `<td class="${c.money ? 'money' : ''}"${indent}>${rpCell(row, c)}</td>`;
+  }).join('')}</tr>`).join('');
 }
 
 /** The summary panel, then any further tables (the Financial Summary's discounts). */
@@ -193,7 +213,7 @@ function rpPrint() {
   if (!report) return;
   optPrintWindow(report.title, `
     <h1>${KSI.esc(report.title)}</h1>
-    <p>${KSI.esc(report.from)} to ${KSI.esc(report.to)}</p>
+    <p>${KSI.esc(rpPeriod(report))}</p>
     <table class="facts">
       <tr>${report.kpis.map(k => `<th>${KSI.esc(k.label)}</th>`).join('')}</tr>
       <tr>${report.kpis.map(k => `<td>${k.money ? 'TZS ' + KSI.fmtMoney(k.value) : KSI.esc(String(k.value))}</td>`).join('')}</tr>
@@ -206,7 +226,7 @@ function rpPrint() {
     <h2>Details</h2>
     <table>
       <thead>${rpHeadHtml(report.columns)}</thead>
-      <tbody>${report.rows.map(row => `<tr>${report.columns.map(c => `<td>${rpCell(row, c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tbody>${rpDetailRows(report)}</tbody>
     </table>`);
 }
 

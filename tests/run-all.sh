@@ -16,6 +16,8 @@ run "uat round 3 api"     node uat-round3.mjs
 run "uat round 3 browser" node uat-round3-browser.mjs
 run "frames api"          node frames.mjs
 run "frames browser"      node frames-browser.mjs
+run "stock report api"    node stock-report.mjs
+run "stock report browser" node stock-report-browser.mjs
 run "multi rx browser"    node multi-rx-browser.mjs
 run "self approval"       node self-approval.mjs
 run "searchable dropdowns" node searchable-select-browser.mjs
