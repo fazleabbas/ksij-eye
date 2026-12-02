@@ -43,10 +43,32 @@ function diagBillCell(booking) {
     <div class="muted-note">${KSI.esc(booking.bill.bill_no)} · ${KSI.esc(uiLabel('billStatus', booking.bill.status))}</div>`;
 }
 
+// Each test has its own colour so it is spotted at a glance. Checked in order; white text reads on all.
+const DIAG_COLOURS = [
+  [/laser/i, '#1E3A8A'],           // every laser: dark blue
+  [/\boct\b/i, '#15803D'],         // OCT: green
+  [/visual field/i, '#C2410C'],    // orange
+  [/a\/?b.?scan|b.?scan/i, '#7E22CE'], // purple
+  [/biometry/i, '#92400E'],        // brown
+  [/\bpmt\b/i, '#BE185D'],         // pink
+];
+// Tests added later take one of these, always the same one for the same test.
+const DIAG_OTHER_COLOURS = ['#0E7490', '#B91C1C', '#4B5563', '#4D7C0F', '#A21CAF'];
+
+function diagColour(procedure) {
+  if (procedure.is_laser) return DIAG_COLOURS[0][1];
+  return DIAG_COLOURS.find(([name]) => name.test(procedure.name))?.[1]
+    || DIAG_OTHER_COLOURS[procedure.id % DIAG_OTHER_COLOURS.length];
+}
+
+function diagTestBadge(procedure) {
+  return `<span class="diag-test-badge" style="background:${diagColour(procedure)}">${KSI.esc(procedure.name)}</span>`;
+}
+
 function diagProcedureCell(booking) {
   const laser = booking.laser_type ? `<div class="diag-sub">${KSI.esc(booking.laser_type)}</div>` : '';
   const remark = booking.remark ? `<div class="muted-note" title="${KSI.esc(booking.remark)}">${KSI.esc(booking.remark.slice(0, 60))}</div>` : '';
-  return `<span class="badge badge-normal">${KSI.esc(booking.procedure.name)}</span>${laser}${remark}`;
+  return `${diagTestBadge(booking.procedure)}${laser}${remark}`;
 }
 
 // ─── Booking list ─────────────────────────────────────────────────────────
@@ -200,7 +222,7 @@ function diagRenderProcedureChips() {
     return `<div class="diag-proc-chip ${chosen ? 'selected' : ''}" ${locked ? '' : `onclick="diagToggleProcedure(${p.id})"`}>
       <div class="chip-check"></div>
       <div>
-        <div>${KSI.esc(p.name)}</div>
+        <div>${diagTestBadge(p)}</div>
         <div class="muted-note">TZS ${KSI.fmtMoney(p.unit_price)}</div>
       </div>
     </div>`;
@@ -477,7 +499,7 @@ function diagRenderQueue() {
   body.innerHTML = DIAG.queue.map(b => `
     <div class="diag-report-queue-item ${DIAG.selected?.id === b.id ? 'selected' : ''}" onclick="diagSelectCase(${b.id})">
       <div class="diag-report-queue-patient">${KSI.esc(b.patient.full_name)}${uiFastTrackTag(b)}</div>
-      <div class="diag-report-queue-proc">${KSI.esc(b.procedure.name)}${b.laser_type ? ` (${KSI.esc(b.laser_type)})` : ''} — ${KSI.esc(diagEyeLabel(b.eye))}</div>
+      <div class="diag-report-queue-proc">${diagTestBadge(b.procedure)}${b.laser_type ? ` (${KSI.esc(b.laser_type)})` : ''} — ${KSI.esc(diagEyeLabel(b.eye))}</div>
       <div class="diag-report-queue-meta">
         ${diagStatusBadge(b.status)}
         <span>${KSI.fmtDateTime(b.scheduled_for)}</span>

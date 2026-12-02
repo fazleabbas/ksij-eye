@@ -18,6 +18,7 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `stock-report.mjs` | Stock Report: store and pharmacy side by side, grouped, totals add up |
 | `stock-report-browser.mjs` | The same on screen |
 | `copy-to-final-browser.mjs` | Copy to Final on the doctor's form |
+| `test-colours-browser.mjs` | Each diagnostic test has its own colour |
 | `results-history.mjs` | Doctors read test results (consultation, history, bell alerts); fuller patient history; nurses see status only |
 | `results-history-browser.mjs` | The same on screen, signed in as a Doctor and as a nurse |
 | `optometry-orders.mjs` | Optometry books investigations and reads results (Optometrist role), records biometry; Theatre uses the latest biometry |
