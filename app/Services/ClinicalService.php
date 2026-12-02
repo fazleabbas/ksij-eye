@@ -120,7 +120,7 @@ final class ClinicalService
                 'source' => $source,
                 // In the doctor's queue: with Optometry now (waiting there or being seen).
                 'at_optometry' => $withOptometry && ($r['status'] === 'waiting_optometry' || ($r['status'] === 'in_progress' && $r['clinical_stage'] === 'optometry')),
-                'patient' => PatientService::brief($r),
+                'patient' => PatientService::clinicalBrief($r),
             ];
         }, $rows);
 
@@ -346,7 +346,7 @@ final class ClinicalService
                 'id' => (int) $r['attending_user_id'], 'name' => $r['attending_name'], 'since' => Format::utc($r['attending_since']),
             ],
             'is_mine' => $r['attending_user_id'] !== null && (int) $r['attending_user_id'] === $ctx->userId,
-            'patient' => PatientService::brief($r),
+            'patient' => PatientService::clinicalBrief($r),
         ];
     }
 

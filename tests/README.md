@@ -21,6 +21,7 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `test-colours-browser.mjs` | Each diagnostic test has its own colour |
 | `va-typing-browser.mjs` | Visual acuity chosen or typed at Triage and Optometry |
 | `booking-count-browser.mjs` | How many are booked on a day and each patient's number |
+| `glaucoma-label-browser.mjs` | GL label on clinical screens for glaucoma patients |
 | `results-history.mjs` | Doctors read test results (consultation, history, bell alerts); fuller patient history; nurses see status only |
 | `results-history-browser.mjs` | The same on screen, signed in as a Doctor and as a nurse |
 | `optometry-orders.mjs` | Optometry books investigations and reads results (Optometrist role), records biometry; Theatre uses the latest biometry |

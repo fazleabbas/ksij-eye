@@ -41,6 +41,7 @@ async function histTab(tab) {
     const data = await clLoadHistory('ph-body', patientId, 0, true);
     if (PHIST.patient?.id !== patientId) return;
     PHIST.history = data;
+    if (data) document.getElementById('ph-patient').innerHTML = uiPatientCard({ ...PHIST.patient, glaucoma: data.glaucoma });
   }
   if (!PHIST.history || PHIST.tab !== tab) return;
   body.innerHTML = tab === 'orders' ? clOrdersHtml(PHIST.history) : clHistoryHtml(PHIST.history);

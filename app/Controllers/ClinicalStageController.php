@@ -89,7 +89,7 @@ abstract class ClinicalStageController
         );
         return ['records' => array_map(static fn (array $r) => [
             'visit_id' => (int) $r['visit_id'], 'visit_no' => $r['visit_no'], 'visit_date' => $r['visit_date'],
-            'completed_at' => Format::utc($r['completed_at']), 'patient' => PatientService::brief($r),
+            'completed_at' => Format::utc($r['completed_at']), 'patient' => PatientService::clinicalBrief($r),
         ], $rows), 'edit_window_hours' => $hours];
     }
 

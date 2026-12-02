@@ -151,7 +151,7 @@ final class DiagnosticService
             'created_at' => Format::utc($r['created_at']),
             'created_by' => $r['created_by_name'],
             'row_version' => (int) $r['row_version'],
-            'patient' => PatientService::brief($r) + ['id' => (int) $r['patient_id']],
+            'patient' => PatientService::clinicalBrief($r) + ['id' => (int) $r['patient_id']],
         ];
     }
 

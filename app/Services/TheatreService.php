@@ -202,7 +202,7 @@ final class TheatreService
             'created_at' => Format::utc($r['created_at']),
             'created_by' => $r['created_by_name'],
             'row_version' => (int) $r['row_version'],
-            'patient' => PatientService::brief($r) + ['id' => (int) $r['patient_id'], 'phone' => Crypto::decrypt($r['phone_enc'], 'patients.phone')],
+            'patient' => PatientService::clinicalBrief($r) + ['id' => (int) $r['patient_id'], 'phone' => Crypto::decrypt($r['phone_enc'], 'patients.phone')],
         ];
     }
 
@@ -310,7 +310,7 @@ final class TheatreService
         return array_map(static fn (array $r) => [
             'id' => (int) $r['id'],
             'recommendation_no' => $r['recommendation_no'],
-            'patient' => PatientService::brief($r) + ['id' => (int) $r['patient_id']],
+            'patient' => PatientService::clinicalBrief($r) + ['id' => (int) $r['patient_id']],
             'visit_id' => (int) $r['visit_id'],
             'visit_no' => $r['visit_no'],
             'surgery' => ['id' => (int) $r['price_item_id'], 'name' => $r['name'], 'unit_price' => (float) $r['unit_price']],

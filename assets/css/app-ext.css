@@ -320,3 +320,6 @@ td .visit-id { white-space: nowrap; }
 /* Booking numbers for the day */
 .day-no { font-weight: 700; color: var(--teal); }
 .day-count { font-weight: 600; color: var(--teal); margin-top: 6px; min-height: 18px; }
+
+/* GL: glaucoma patient */
+.gl-tag { display: inline-block; padding: 1px 7px; border-radius: 4px; background: #B91C1C; color: #fff; font-size: 11px; font-weight: 700; vertical-align: middle; }

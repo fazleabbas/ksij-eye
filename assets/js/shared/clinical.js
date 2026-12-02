@@ -649,7 +649,7 @@ function clBanner(visit) {
   const p = visit.patient;
   return `<div class="pb-avatar">${KSI.esc(clInitials(p.full_name))}</div>
     <div class="pb-info">
-      <div class="pb-name">${KSI.esc(p.full_name)}</div>
+      <div class="pb-name">${KSI.esc(p.full_name)}${uiGlaucomaTag(p)}</div>
       <div class="pb-meta">${KSI.esc(p.reg_no)} · ${KSI.esc(uiLabel('gender', p.gender))} · ${p.age} years</div>
       <div class="pb-visit">Visit ${KSI.esc(visit.visit_no)} · ${KSI.esc(uiLabel('visitType', visit.visit_type))} — ${KSI.esc(uiLabel('subType', visit.sub_type))}${visit.room ? ` · ${KSI.esc(visit.room)}` : ''}</div>
       <div class="pb-tags">
@@ -1029,7 +1029,7 @@ class ClinicalStage {
       : `<span class="oq-source ${KSI.esc(item.source.toLowerCase())}">From ${KSI.esc(item.source)}</span>`;
     return `<div class="${classes.join(' ')}" data-visit="${item.visit_id}" onclick="${this.cfg.global}.select(${item.visit_id})">
       ${badge}
-      <div class="tq-card-name">${KSI.esc(item.patient.full_name)}</div>
+      <div class="tq-card-name">${KSI.esc(item.patient.full_name)}${uiGlaucomaTag(item.patient)}</div>
       <div class="tq-card-reg">${KSI.esc(item.patient.reg_no)} · ${item.patient.age} yrs · ${KSI.esc(uiLabel('gender', item.patient.gender))}</div>
       <div class="cl-card-meta">
         <span class="tq-card-tag ${item.is_fast_track ? 'fast-track' : 'normal'}">${KSI.esc(item.is_fast_track ? 'Fast track' : uiLabel('subType', item.sub_type))}</span>
@@ -1059,7 +1059,7 @@ class ClinicalStage {
     this.el('q-list').innerHTML = items.length
       ? `<div class="cl-queue-empty" style="padding:6px 8px 10px;text-align:left">Records you completed in the last ${this.state.editHours} hours — you can still correct them.</div>`
         + items.map(r => `<div class="tq-card${r.visit_id === this.state.visitId ? ' active' : ''}" onclick="${this.cfg.global}.select(${r.visit_id}, true)">
-          <div class="tq-card-name">${KSI.esc(r.patient.full_name)}</div>
+          <div class="tq-card-name">${KSI.esc(r.patient.full_name)}${uiGlaucomaTag(r.patient)}</div>
           <div class="tq-card-reg">${KSI.esc(r.patient.reg_no)} · Visit ${KSI.esc(r.visit_no)}</div>
           <div class="cl-card-meta"><span class="cl-wait" style="margin-left:0">Completed ${KSI.fmtDateTime(r.completed_at)}</span></div>
         </div>`).join('')

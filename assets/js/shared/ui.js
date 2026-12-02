@@ -281,11 +281,16 @@ function uiFastTrackTag(item) {
   return item && item.is_fast_track ? ' <span class="badge badge-fasttrack">Fast track</span>' : '';
 }
 
+/** GL beside the name of a glaucoma patient; only clinical screens receive the flag. */
+function uiGlaucomaTag(patient) {
+  return patient && patient.glaucoma ? ' <span class="gl-tag" title="Glaucoma patient">GL</span>' : '';
+}
+
 function uiPatientCard(patient, actionHtml = '') {
   return `<div class="patient-card">
     <div class="patient-card-header">
       <div class="patient-card-avatar">${KSI.esc((patient.full_name.split(' ')[0]?.[0] || '') + (patient.full_name.split(' ').slice(-1)[0]?.[0] || ''))}</div>
-      <div style="flex:1"><div class="patient-card-name">${KSI.esc(patient.full_name)}</div><div class="patient-card-reg">File No. ${KSI.esc(patient.reg_no)}</div></div>
+      <div style="flex:1"><div class="patient-card-name">${KSI.esc(patient.full_name)}${uiGlaucomaTag(patient)}</div><div class="patient-card-reg">File No. ${KSI.esc(patient.reg_no)}</div></div>
       ${actionHtml}
     </div>
     <div class="patient-card-details">

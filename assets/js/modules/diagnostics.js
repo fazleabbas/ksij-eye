@@ -123,7 +123,7 @@ function diagRenderBookings() {
   }
   tbody.innerHTML = DIAG.bookings.map(b => `<tr>
     <td>
-      <div style="font-weight:600">${KSI.esc(b.patient.full_name)}${uiFastTrackTag(b)}</div>
+      <div style="font-weight:600">${KSI.esc(b.patient.full_name)}${uiGlaucomaTag(b.patient)}${uiFastTrackTag(b)}</div>
       <div class="muted-note">${KSI.esc(b.patient.reg_no)}</div>
     </td>
     <td>${diagProcedureCell(b)}</td>
@@ -507,7 +507,7 @@ function diagRenderQueue() {
   }
   body.innerHTML = DIAG.queue.map(b => `
     <div class="diag-report-queue-item ${DIAG.selected?.id === b.id ? 'selected' : ''}" onclick="diagSelectCase(${b.id})">
-      <div class="diag-report-queue-patient">${KSI.esc(b.patient.full_name)}${uiFastTrackTag(b)}</div>
+      <div class="diag-report-queue-patient">${KSI.esc(b.patient.full_name)}${uiGlaucomaTag(b.patient)}${uiFastTrackTag(b)}</div>
       <div class="diag-report-queue-proc">${diagTestBadge(b.procedure)}${b.laser_type ? ` (${KSI.esc(b.laser_type)})` : ''} — ${KSI.esc(diagEyeLabel(b.eye))}</div>
       <div class="diag-report-queue-meta">
         ${diagStatusBadge(b.status)}
@@ -856,7 +856,7 @@ function diagRenderHistory() {
       <div class="muted-note">${KSI.esc(b.booking_no)}</div>
     </td>
     <td>
-      <div style="font-weight:600">${KSI.esc(b.patient.full_name)}${uiFastTrackTag(b)}</div>
+      <div style="font-weight:600">${KSI.esc(b.patient.full_name)}${uiGlaucomaTag(b.patient)}${uiFastTrackTag(b)}</div>
       <div class="muted-note">${KSI.esc(b.patient.reg_no)}</div>
     </td>
     <td>${diagProcedureCell(b)}</td>

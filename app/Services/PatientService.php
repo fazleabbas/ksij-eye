@@ -283,6 +283,35 @@ final class PatientService
         return $patient;
     }
 
+    /** Patients with a completed final glaucoma diagnosis; read once per request. */
+    private static ?array $glaucomaIds = null;
+
+    /**
+     * Whether the patient carries the GL label: a final diagnosis of glaucoma (H40, H42 or congenital
+     * Q15.0; not the suspect code H40.0) in any completed consultation, kept on all later visits.
+     * A record reopened to continue in still counts. For clinical screens only.
+     */
+    public static function hasGlaucoma(int $patientId): bool
+    {
+        self::$glaucomaIds ??= array_flip(array_map('intval', array_column(Database::all(
+            "SELECT DISTINCT d.patient_id
+               FROM clinical_diagnoses d
+               JOIN icd10_codes c ON c.id = d.icd10_code_id
+               LEFT JOIN ophthalmology_consultations o ON d.source = 'ophthalmology' AND o.id = d.record_id
+               LEFT JOIN optometry_assessments a ON d.source = 'optometry' AND a.id = d.record_id
+              WHERE d.kind = 'final'
+                AND (c.code LIKE 'H40%' OR c.code LIKE 'H42%' OR c.code LIKE 'Q15.0%') AND c.code NOT LIKE 'H40.0%'
+                AND COALESCE(o.completed_at, a.completed_at) IS NOT NULL"
+        ), 'patient_id')));
+        return isset(self::$glaucomaIds[$patientId]);
+    }
+
+    /** brief() with the GL label, for clinical screens. */
+    public static function clinicalBrief(array $r): array
+    {
+        return self::brief($r) + ['glaucoma' => self::hasGlaucoma((int) $r['patient_id'])];
+    }
+
     /** Compact decrypted name and demographics for list rows that join the patients table as alias p. */
     public static function brief(array $r): array
     {

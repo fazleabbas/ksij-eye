@@ -64,7 +64,7 @@ function thBillCell(booking) {
 }
 
 function thPatientCell(booking) {
-  return `<div style="font-weight:600">${KSI.esc(booking.patient.full_name)}${uiFastTrackTag(booking)}</div>
+  return `<div style="font-weight:600">${KSI.esc(booking.patient.full_name)}${uiGlaucomaTag(booking.patient)}${uiFastTrackTag(booking)}</div>
     <div class="muted-note">${KSI.esc(booking.patient.reg_no)}</div>`;
 }
 
@@ -96,7 +96,7 @@ async function thLoadRecommendations() {
     document.getElementById('th-reco-count').textContent = `${recommendations.length} waiting`;
     document.getElementById('th-reco-tbody').innerHTML = recommendations.map(r => `<tr>
       <td>
-        <div style="font-weight:600">${KSI.esc(r.patient.full_name)}</div>
+        <div style="font-weight:600">${KSI.esc(r.patient.full_name)}${uiGlaucomaTag(r.patient)}</div>
         <div class="muted-note">${KSI.esc(r.patient.reg_no)} · ${KSI.esc(r.visit_no)}</div>
       </td>
       <td>${KSI.esc(r.surgery.name)}<div class="muted-note">${KSI.esc(r.indication || '')}</div></td>
@@ -567,7 +567,7 @@ function thRenderQueue(queueId, countId, bookings, onSelect, badge) {
   window[onSelect.name] = onSelect;
   container.innerHTML = bookings.length
     ? bookings.map(b => `<div class="diag-report-queue-item ${TH.current?.id === b.id ? 'selected' : ''}" onclick="${onSelect.name}(${b.id})">
-        <div class="diag-report-queue-patient">${KSI.esc(b.patient.full_name)}${uiFastTrackTag(b)}</div>
+        <div class="diag-report-queue-patient">${KSI.esc(b.patient.full_name)}${uiGlaucomaTag(b.patient)}${uiFastTrackTag(b)}</div>
         <div class="diag-report-queue-proc">${KSI.esc(b.surgery?.name || 'Procedure')} — ${KSI.esc(thEye(b.eye))}</div>
         <div class="diag-report-queue-meta">${badge(b)}<span>${KSI.fmtDateTime(b.scheduled_for)}</span></div>
         ${b.may_operate || b.status === 'booked' ? '' : `<div class="muted-note">${b.bill ? 'Awaiting payment at the cashier' : 'Bill not settled'}</div>`}
@@ -1094,7 +1094,7 @@ async function thSelectPostop(id) {
   document.getElementById('th-postop-list-view').classList.add('hidden');
   document.getElementById('th-postop-detail-view').classList.remove('hidden');
   document.getElementById('th-postop-back').classList.remove('hidden');
-  document.getElementById('th-postop-name').textContent = booking.patient.full_name;
+  document.getElementById('th-postop-name').innerHTML = KSI.esc(booking.patient.full_name) + uiGlaucomaTag(booking.patient);
   document.getElementById('th-postop-case-line').textContent =
     `${booking.patient.reg_no} · ${booking.surgery?.name || 'Procedure'} · ${thEye(booking.eye)} · operated ${KSI.fmtDate(booking.operation?.ended_at || booking.started_at || booking.scheduled_for)}`;
   thRenderPostopPanel();

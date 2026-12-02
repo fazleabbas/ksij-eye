@@ -123,6 +123,7 @@ final class ClinicalController
         Audit::access($patientId, 'clinical', 'view', 'clinical_history', $patientId);
 
         return [
+            'glaucoma' => PatientService::hasGlaucoma($patientId),
             'visits' => array_map(static fn (array $v) => [
                 'id' => (int) $v['id'], 'visit_no' => $v['visit_no'], 'visit_date' => $v['visit_date'], 'visit_type' => $v['visit_type'],
                 'sub_type' => $v['sub_type'], 'status' => $v['status'],
