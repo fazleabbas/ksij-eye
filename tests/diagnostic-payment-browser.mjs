@@ -53,6 +53,12 @@ await waitUntil(`document.getElementById('diag-report-panel').textContent.includ
 check('the unpaid test explains why', await evaluate(`document.getElementById('diag-report-panel').textContent.includes('pays at the cashier')`));
 check('and shows no report form', await evaluate(`!document.getElementById('diag-rep-result') && !document.querySelector('#diag-report-panel .btn-primary')`));
 check('the queue marks it as waiting for payment', await evaluate(`[...document.querySelectorAll('#diag-report-queue-body .diag-report-queue-item')].some(i => i.textContent.includes('Test${run}') && i.textContent.includes('Waiting for payment'))`));
+const card = await evaluate(`document.querySelector('#diag-report-panel .patient-card').innerText`);
+for (const [what, text] of [['name', `Test${run}`], ['file number', `File No. ${patient.reg_no}`], ['age', 'years'], ['phone', patient.phone], ['location', 'Buguruni, Dar es Salaam']]) {
+  check(`the form shows the patient's ${what}`, card.includes(text), card);
+}
+const listed = (await api.get('diagnostics/bookings?scope=queue')).bookings.find(b => b.id === booking.id);
+check('lists carry no phone or location', !!listed && !('phone' in listed.patient) && !('address' in listed.patient));
 await shot('diag-report-unpaid', SHOTS);
 
 await api.payDiagnostic(booking.id);

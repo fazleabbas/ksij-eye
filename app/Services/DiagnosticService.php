@@ -106,6 +106,12 @@ final class DiagnosticService
     {
         $row = self::find($id);
         $booking = self::present($row);
+        // Contact details are read for the opened booking only (never for lists), by staff who may see patients.
+        if ($ctx->can('patients.view')) {
+            $contact = Database::one('SELECT phone_enc, address_enc FROM patients WHERE id = :id', ['id' => (int) $row['patient_id']]);
+            $booking['patient']['phone'] = Crypto::decrypt($contact['phone_enc'], 'patients.phone');
+            $booking['patient']['address'] = Crypto::decrypt($contact['address_enc'], 'patients.address');
+        }
         $booking['laser_subtypes'] = self::laserSubtypes($id);
         $booking['report'] = self::report($id, $ctx);
         \App\Core\Audit::access((int) $row['patient_id'], 'diagnostics', 'view', 'diagnostic_booking', $row['booking_no']);

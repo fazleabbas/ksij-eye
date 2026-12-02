@@ -285,13 +285,14 @@ function uiPatientCard(patient, actionHtml = '') {
   return `<div class="patient-card">
     <div class="patient-card-header">
       <div class="patient-card-avatar">${KSI.esc((patient.full_name.split(' ')[0]?.[0] || '') + (patient.full_name.split(' ').slice(-1)[0]?.[0] || ''))}</div>
-      <div style="flex:1"><div class="patient-card-name">${KSI.esc(patient.full_name)}</div><div class="patient-card-reg">${KSI.esc(patient.reg_no)}</div></div>
+      <div style="flex:1"><div class="patient-card-name">${KSI.esc(patient.full_name)}</div><div class="patient-card-reg">File No. ${KSI.esc(patient.reg_no)}</div></div>
       ${actionHtml}
     </div>
     <div class="patient-card-details">
       <div class="pcd-item"><span class="pcd-label">Gender</span><span class="pcd-value">${KSI.esc(uiLabel('gender', patient.gender))}</span></div>
       <div class="pcd-item"><span class="pcd-label">Age</span><span class="pcd-value">${patient.age == null ? '—' : `${patient.age} years`}</span></div>
       <div class="pcd-item"><span class="pcd-label">Phone</span><span class="pcd-value">${KSI.esc(patient.phone || '—')}</span></div>
+      ${patient.address ? `<div class="pcd-item" style="grid-column:1/-1"><span class="pcd-label">Location</span><span class="pcd-value">${KSI.esc(patient.address)}</span></div>` : ''}
     </div>
   </div>`;
 }
