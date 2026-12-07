@@ -312,7 +312,9 @@ function csShowReceipt(receipt) {
 // where the EFD service picks it up and prints the fiscal receipt.
 function csSyncEfdButton(receipt) {
   const efd = receipt.efd || { sent: 0 };
-  document.getElementById('rc-efd-btn').style.display = !receipt.voided && KSI.can('payments.efd_print') ? '' : 'none';
+  // Sending again prints a second fiscal receipt: only with the efd.resend right.
+  const allowed = efd.sent ? KSI.can('payments.efd_print') && KSI.can('efd.resend') : KSI.can('payments.efd_print');
+  document.getElementById('rc-efd-btn').style.display = !receipt.voided && allowed ? '' : 'none';
   document.getElementById('rc-efd-label').textContent = efd.sent ? 'Send to EFD Again' : 'Print EFD';
   if (efd.sent) {
     document.getElementById('rc-meta').textContent += ` · EFD sent${efd.sent > 1 ? ` ${efd.sent}×` : ''} ${KSI.fmtDateTime(efd.last_at)}`;

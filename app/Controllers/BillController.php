@@ -245,7 +245,8 @@ final class BillController
 
     /**
      * The fiscal receipt file for a payment, for the cashier's browser to save into C:\dpool\in.
-     * Each file prints a fiscal receipt, so a second one for the same payment needs a reason.
+     * Each file prints a fiscal receipt, so a second one for the same payment needs the
+     * efd.resend right and a reason.
      */
     public function efd(Request $request, array $params): array
     {
@@ -261,6 +262,9 @@ final class BillController
             // One at a time per receipt, so a double click cannot hand out two first files.
             Database::one('SELECT id FROM payments WHERE id = :id FOR UPDATE', ['id' => $receipt['id']]);
             $attempt = (int) Database::value('SELECT COALESCE(MAX(attempt_no), 0) FROM efd_prints WHERE payment_id = :id', ['id' => $receipt['id']]) + 1;
+            if ($attempt > 1 && !$ctx->can('efd.resend')) {
+                throw new HttpException(403, 'efd_resend_denied', 'This receipt was already sent to the EFD. Only staff with the right to re-send EFD receipts can send it again.');
+            }
             if ($attempt > 1 && $reason === '') {
                 throw HttpException::conflict('efd_already_sent', 'This receipt was already sent to the EFD. Sending it again prints a second fiscal receipt.');
             }

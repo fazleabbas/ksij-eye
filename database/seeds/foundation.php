@@ -34,7 +34,9 @@ return static function (PDO $pdo): void {
         ['payments.cancel.request', 'Cashier', 'Request payment cancellation'],
         ['payments.history', 'Cashier', 'View payment history'],
         ['payments.fast_track', 'Cashier', 'Upgrade a visit to fast track'],
-        ['payments.efd_print', 'Cashier', 'Print the fiscal (EFD) receipt; send it again with a reason'],
+        ['payments.efd_print', 'Cashier', 'Print the fiscal (EFD) receipt, once per payment'],
+        // Not under payments.*, so no role is given it by default: an administrator grants it.
+        ['efd.resend', 'Cashier', 'Send a fiscal (EFD) receipt to the EFD again, with a reason'],
         ['refunds.view', 'Cashier', 'View refund requests'],
         ['refunds.request', 'Cashier', 'Request refunds'],
         ['refunds.payout', 'Cashier', 'Record approved refunds as paid out'],

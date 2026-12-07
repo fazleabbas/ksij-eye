@@ -96,4 +96,22 @@ await signIn(username, password);
 await expectError('others are refused', () => post(`receipts/${voided.id}/efd`), 403);
 await signIn();
 
+// Sending again is a right of its own, which no role gets by default (Admin holds everything).
+const rolesWith = code => sql(`SELECT GROUP_CONCAT(r.code ORDER BY r.code) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+                               JOIN permissions p ON p.id = rp.permission_id WHERE p.code = '${code}'`);
+equal('only Admin may send again by default', rolesWith('efd.resend'), 'admin');
+const cashier = { username: `efdcash${run}`, password: `Efd-cash-${run}-x9` };
+await post('users', {
+  first_name: 'Cashier', last_name: `Efd${run}`, phone: `25575${run}8`, department_id: Number(sql('SELECT MIN(id) FROM departments')),
+  role_ids: [Number(sql(`SELECT id FROM roles WHERE code = 'cashier'`))], designation_ids: [], ...cashier,
+});
+sql(`UPDATE users SET must_change_password = 0 WHERE username = '${cashier.username}'`);
+const fresh = (await paidReceipt()).receipt;
+await signIn(cashier.username, cashier.password);
+equal('a cashier prints the EFD receipt once', (await post(`receipts/${fresh.id}/efd`)).efd.attempt, 1);
+await expectError('but cannot send it again, even with a reason',
+  () => post(`receipts/${fresh.id}/efd`, { resend_reason: 'The EFD was switched off' }), 403, 'efd_resend_denied');
+equal('nothing more was logged', sql(`SELECT COUNT(*) FROM efd_prints WHERE payment_id = ${fresh.id}`), '1');
+await signIn();
+
 report('EFD receipts');

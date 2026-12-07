@@ -52,5 +52,18 @@ check('the second file is saved under its own name', existsSync(second));
 equal('and logged with the reason', api.sql(`SELECT resend_reason FROM efd_prints WHERE payment_id = ${receipt.id} AND attempt_no = 2`), 'EFD had no paper');
 await waitUntil(`document.getElementById('rc-meta').textContent.includes('EFD sent 2×')`, 5000, 'count shown');
 
+// A cashier without the efd.resend right: Print EFD on a new receipt, no button once it is sent.
+const cashier = { username: `efdcashb${run}`, password: `Efd-cashb-${run}-x9` };
+await api.post('users', {
+  first_name: 'Cashier', last_name: `Screen${run}`, phone: `25578${run}3`, department_id: Number(api.sql('SELECT MIN(id) FROM departments')),
+  role_ids: [Number(api.sql(`SELECT id FROM roles WHERE code = 'cashier'`))], designation_ids: [], ...cashier,
+});
+api.sql(`UPDATE users SET must_change_password = 0 WHERE username = '${cashier.username}'`);
+await evaluate(`KSI.post('auth/logout').catch(() => null).then(() => true)`);
+await signIn(cashier.username, cashier.password);
+await evaluate(`csOpenReceipt(${receipt.id})`);
+await waitUntil(`document.getElementById('rc-meta').textContent.includes('EFD sent')`, 10000, 'sent receipt opened by the cashier');
+equal('no Send to EFD Again without the right', await evaluate(`document.getElementById('rc-efd-btn').style.display`), 'none');
+
 equal('no page errors', pageErrors, []);
 await finish('EFD receipts', SHOTS);

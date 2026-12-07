@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('KSI_APP', true);
-const KSI_ASSET_VERSION = '0.30.12';
+const KSI_ASSET_VERSION = '0.30.13';
 
 use App\Core\Auth;
 use App\Core\Http\Response;
