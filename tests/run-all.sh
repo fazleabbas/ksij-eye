@@ -23,6 +23,8 @@ run "test colours"        node test-colours-browser.mjs
 run "va typing"           node va-typing-browser.mjs
 run "booking count"       node booking-count-browser.mjs
 run "glaucoma label"      node glaucoma-label-browser.mjs
+run "room change api"     node room-change.mjs
+run "room change browser" node room-change-browser.mjs
 run "multi rx browser"    node multi-rx-browser.mjs
 run "self approval"       node self-approval.mjs
 run "searchable dropdowns" node searchable-select-browser.mjs

@@ -24,6 +24,12 @@ final class VisitController
     /** Destinations whose room is chosen at reception, and the administrator's list of rooms for each. */
     private const ROOM_LISTS = ['doctor_room' => 'consultation_room', 'optometry' => 'optometry_room'];
 
+    /** While the patient is still waiting for the room's clinician, Reception may move them to another room. */
+    private const ROOM_CHANGE_STATUSES = [
+        'doctor_room' => ['pending_payment', 'waiting_doctor', 'waiting_ophthalmology'],
+        'optometry' => ['pending_payment', 'waiting_optometry'],
+    ];
+
     private const SELECT = 'SELECT v.id, v.visit_no, v.visit_date, v.visit_type, v.sub_type, v.destination, v.room, v.status,
             v.is_emergency, v.is_fast_track, v.fast_track_bill_id, v.fee_exempt, v.patient_age_years, v.created_at, v.row_version,
             p.id AS patient_id, p.reg_no, p.first_name_enc, p.middle_name_enc, p.last_name_enc, p.gender, p.date_of_birth_enc,
@@ -276,6 +282,8 @@ final class VisitController
                 'can_readmit' => in_array($visit['status'], ['completed', 'awaiting_services'], true)
                     && $visit['visit_date'] >= (new \DateTimeImmutable(Format::localToday()))->modify('-' . VisitService::readmitDays() . ' days')->format('Y-m-d'),
                 'readmit_days' => VisitService::readmitDays(),
+                'can_change_room' => self::roomChangeable($visit['destination'], $visit['status']),
+                'room_choices' => self::roomChangeable($visit['destination'], $visit['status']) ? self::rooms($visit['destination']) : [],
             ],
             'history' => array_map(static fn (array $h) => [
                 'from' => $h['from_status'], 'to' => $h['to_status'], 'at' => Format::utc($h['changed_at']),
@@ -336,7 +344,53 @@ final class VisitController
         return ['visit' => $this->find($params['id']), 'reopened' => $reopened];
     }
 
+    /** Reception moves a waiting patient to another consultation or optometry room, with a reason. */
+    public function changeRoom(Request $request, array $params): array
+    {
+        $ctx = Auth::require();
+        $v = Validator::make($request->all())
+            ->string('room', true, 30)
+            ->string('reason', true, 255, 3)
+            ->validate();
+        [$visitNo, $from] = Database::transaction(function () use ($params, $v, $ctx): array {
+            $visit = Database::one('SELECT id, visit_no, destination, room, status FROM visits WHERE id = :id FOR UPDATE', ['id' => $params['id']])
+                ?? throw HttpException::notFound('Visit not found.');
+            if (!self::roomChangeable($visit['destination'], $visit['status'])) {
+                throw HttpException::conflict('room_locked', 'The room can only be changed while the patient is still waiting. Once the doctor or optometrist has started, it stays as it is.');
+            }
+            $rooms = self::rooms($visit['destination']);
+            if (!in_array($v['room'], $rooms, true)) {
+                throw HttpException::validation(['room' => $visit['destination'] === 'optometry' ? 'Choose an optometry room.' : 'Choose a consultation room.']);
+            }
+            if ($v['room'] === $visit['room']) {
+                throw HttpException::validation(['room' => 'The patient is already in this room. Choose a different one.']);
+            }
+            Database::execute(
+                'UPDATE visits SET room = :room, updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1 WHERE id = :id',
+                ['room' => $v['room'], 'by' => $ctx->userId, 'id' => $visit['id']]
+            );
+            VisitService::recordStatus((int) $visit['id'], $visit['status'], $visit['status'], $ctx->userId,
+                'Room changed from ' . ($visit['room'] ?: 'none') . " to {$v['room']}: {$v['reason']}");
+            return [$visit['visit_no'], $visit['room']];
+        });
+        Audit::log('visits', 'visit.room_changed', "Changed room of visit $visitNo from " . ($from ?: 'none') . " to {$v['room']}", 'visit', $visitNo,
+            ['from' => $from, 'to' => $v['room']]);
+        return ['visit' => $this->find($params['id'])];
+    }
+
     // ─── Helpers ─────────────────────────────────────────────────────────
+
+    private static function roomChangeable(string $destination, string $status): bool
+    {
+        return in_array($status, self::ROOM_CHANGE_STATUSES[$destination] ?? [], true);
+    }
+
+    /** The administrator's active rooms for a destination, in their order. */
+    private static function rooms(string $destination): array
+    {
+        return array_column(Database::all('SELECT value FROM lookup_values WHERE list_code = :l AND is_active = 1 ORDER BY sort_order',
+            ['l' => self::ROOM_LISTS[$destination]]), 'value');
+    }
 
     private function validate(array $input, bool $forQuote): array
     {

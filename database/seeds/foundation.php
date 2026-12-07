@@ -23,6 +23,7 @@ return static function (PDO $pdo): void {
         ['visits.cancel', 'Visits', 'Cancel visits'],
         ['visits.end', 'Visits', 'End (discharge) a visit by hand'],
         ['visits.readmit', 'Visits', 'Re-admit a discharged visit to Triage, Optometry or the Doctor'],
+        ['visits.change_room', 'Visits', 'Change the consultation or optometry room of a waiting visit'],
         ['visits.emergency', 'Visits', 'Send emergencies for treatment before payment'],
         ['visits.followups.view', 'Visits', 'View follow-ups due'],
         ['visits.followups.manage', 'Visits', 'Cancel follow-ups'],

@@ -90,7 +90,7 @@ async function vsOpenVisit(visitId) {
   body.innerHTML = '<div class="muted-note" style="padding:20px;text-align:center">Loading…</div>';
   document.getElementById('vd-title').textContent = 'Visit';
   document.getElementById('vd-subtitle').textContent = '';
-  ['vd-cancel-btn', 'vd-end-btn', 'vd-readmit-btn'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+  ['vd-cancel-btn', 'vd-end-btn', 'vd-readmit-btn', 'vd-room-btn'].forEach(id => { document.getElementById(id).style.display = 'none'; });
   openModal('modal-visit-detail');
   try {
     const { visit, history } = await KSI.get(`visits/${visitId}`);
@@ -135,6 +135,7 @@ async function vsOpenVisit(visitId) {
     document.getElementById('vd-cancel-btn').style.display = cancellable ? '' : 'none';
     document.getElementById('vd-end-btn').style.display = KSI.can('visits.end') && visit.can_end ? '' : 'none';
     document.getElementById('vd-readmit-btn').style.display = KSI.can('visits.readmit') && visit.can_readmit ? '' : 'none';
+    document.getElementById('vd-room-btn').style.display = KSI.can('visits.change_room') && visit.can_change_room ? '' : 'none';
   } catch (error) {
     body.innerHTML = `<div class="muted-note" style="padding:20px;text-align:center">${KSI.esc(error.message)}</div>`;
   }
@@ -240,6 +241,44 @@ async function vsConfirmReadmit() {
       vsRefreshLists();
     } catch (error) {
       KSI.reportError(error, form, 'Patient not re-admitted');
+    }
+  });
+}
+
+// ── Change room (only while the patient is still waiting) ──
+function vsOpenChangeRoom() {
+  const visit = VISIT_UI.detail;
+  if (!visit) return;
+  const form = document.getElementById('cr-form');
+  form.reset();
+  KSI.clearFieldErrors(form);
+  const optometry = visit.destination === 'optometry';
+  document.getElementById('cr-subtitle').textContent = `${visit.visit_no} · ${visit.patient.full_name}`;
+  document.getElementById('cr-current').innerHTML = visit.room
+    ? `The patient is waiting for <strong>${KSI.esc(visit.room)}</strong>.`
+    : `No ${optometry ? 'optometry' : 'consultation'} room has been chosen yet.`;
+  document.getElementById('cr-room-label').innerHTML = `New ${optometry ? 'Optometry' : 'Consultation'} Room <span class="required">*</span>`;
+  document.getElementById('cr-room').innerHTML = '<option value="">Select room…</option>'
+    + (visit.room_choices || []).filter(room => room !== visit.room)
+      .map(room => `<option value="${KSI.esc(room)}">${KSI.esc(room)}</option>`).join('');
+  openModal('modal-change-room');
+  setTimeout(() => document.getElementById('cr-room').focus(), 50);
+}
+
+async function vsConfirmChangeRoom() {
+  const visit = VISIT_UI.detail;
+  const form = document.getElementById('cr-form');
+  KSI.clearFieldErrors(form);
+  const room = document.getElementById('cr-room').value;
+  await admBusy(document.getElementById('cr-confirm'), async () => {
+    try {
+      await KSI.post(`visits/${visit.id}/room`, { room, reason: document.getElementById('cr-reason').value.trim() });
+      closeModal('modal-change-room');
+      showToast('Room changed', `${visit.visit_no} — ${visit.patient.full_name} is now waiting for ${room}.`, 'success');
+      vsRefreshLists();
+      vsOpenVisit(visit.id);
+    } catch (error) {
+      KSI.reportError(error, form, 'Room not changed');
     }
   });
 }

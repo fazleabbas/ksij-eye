@@ -278,6 +278,7 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" type="button" id="vd-cancel-btn" style="color:var(--red);display:none" onclick="vsOpenCancel()">Cancel Visit</button>
       <div class="flex-gap">
+        <button class="btn btn-secondary" type="button" id="vd-room-btn" style="display:none" onclick="vsOpenChangeRoom()">Change Room</button>
         <button class="btn btn-secondary" type="button" id="vd-readmit-btn" style="display:none" onclick="vsOpenReadmit()">Re-admit</button>
         <button class="btn btn-primary" type="button" id="vd-end-btn" style="display:none" onclick="vsOpenEnd()">End Visit (Discharge)</button>
         <button class="btn btn-secondary" type="button" onclick="closeModal('modal-visit-detail')">Close</button>
@@ -362,6 +363,34 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" type="button" onclick="closeModal('modal-readmit-visit')">Back</button>
       <button class="btn btn-primary" type="button" id="ra-confirm" onclick="vsConfirmReadmit()">Re-admit</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CHANGE ROOM ═════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-change-room">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">Change Room</div>
+        <div class="modal-subtitle" id="cr-subtitle"></div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeModal('modal-change-room')" aria-label="Close">&times;</button>
+    </div>
+    <form class="modal-body" id="cr-form" novalidate onsubmit="event.preventDefault();vsConfirmChangeRoom()">
+      <div class="alert alert-info" style="margin-bottom:14px"><div id="cr-current"></div></div>
+      <div class="form-group">
+        <label class="form-label" for="cr-room" id="cr-room-label">New Room <span class="required">*</span></label>
+        <select class="form-select" id="cr-room" data-field="room"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cr-reason">Reason <span class="required">*</span></label>
+        <input class="form-input" id="cr-reason" maxlength="255" data-field="reason" placeholder="e.g. Room 2 doctor is in theatre" autocomplete="off">
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" onclick="closeModal('modal-change-room')">Back</button>
+      <button class="btn btn-primary" type="button" id="cr-confirm" onclick="vsConfirmChangeRoom()">Change Room</button>
     </div>
   </div>
 </div>
