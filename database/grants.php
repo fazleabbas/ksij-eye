@@ -29,6 +29,7 @@ return [
     'bills'                 => ['SELECT', 'INSERT', 'UPDATE'],
     'payments'              => ['SELECT', 'INSERT', 'UPDATE'],
     'refunds'               => ['SELECT', 'INSERT', 'UPDATE'],
+    'efd_prints'            => ['SELECT', 'INSERT'],   // fiscal receipt files handed out (append-only)
     'approval_requests'     => ['SELECT', 'INSERT', 'UPDATE'],
 
     // Clinical catalogues and records

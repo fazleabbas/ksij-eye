@@ -34,6 +34,7 @@ return static function (PDO $pdo): void {
         ['payments.cancel.request', 'Cashier', 'Request payment cancellation'],
         ['payments.history', 'Cashier', 'View payment history'],
         ['payments.fast_track', 'Cashier', 'Upgrade a visit to fast track'],
+        ['payments.efd_print', 'Cashier', 'Print the fiscal (EFD) receipt; send it again with a reason'],
         ['refunds.view', 'Cashier', 'View refund requests'],
         ['refunds.request', 'Cashier', 'Request refunds'],
         ['refunds.payout', 'Cashier', 'Record approved refunds as paid out'],
@@ -112,6 +113,7 @@ return static function (PDO $pdo): void {
         ['reports.financial', 'Reports', 'Financial reports'],
         ['reports.clinical', 'Reports', 'Clinical reports'],
         ['reports.export', 'Reports', 'Export and print reports'],
+        ['reports.doctors', 'Reports', "See the doctors' queues and how many patients each doctor attended"],
         ['mtuha.view', 'MTUHA', 'View the MTUHA registers: Main, Surgery, Pediatric and Glaucoma'],
 
         ['users.view', 'Administration', 'View staff accounts and roles'],

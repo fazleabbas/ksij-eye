@@ -140,7 +140,11 @@
     </div>
     <div class="modal-footer">
       <span class="text-xs text-muted" id="rc-meta"></span>
-      <button class="btn btn-primary" type="button" onclick="csPrintReceipt()">
+      <button class="btn btn-secondary" type="button" id="rc-efd-btn" onclick="csSendEfd()" style="display:none;white-space:nowrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span id="rc-efd-label">Print EFD</span>
+      </button>
+      <button class="btn btn-primary" type="button" onclick="csPrintReceipt()" style="white-space:nowrap">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         Print Receipt
       </button>

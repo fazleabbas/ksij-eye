@@ -15,6 +15,7 @@ use App\Core\Validator;
 use App\Services\ApprovalService;
 use App\Services\BillingService;
 use App\Services\ClinicalOrders;
+use App\Services\EfdService;
 use App\Services\PatientService;
 
 /** Cashier: payment queue, history, payment, discount and cancellation requests, receipts. */
@@ -242,6 +243,51 @@ final class BillController
         return ['receipt' => $receipt];
     }
 
+    /**
+     * The fiscal receipt file for a payment, for the cashier's browser to save into C:\dpool\in.
+     * Each file prints a fiscal receipt, so a second one for the same payment needs a reason.
+     */
+    public function efd(Request $request, array $params): array
+    {
+        $ctx = Auth::require();
+        $v = Validator::make($request->all())->string('resend_reason', false, 255)->validate();
+        $receipt = $this->receiptData($params['id']) ?? throw HttpException::notFound('Receipt not found.');
+        if ($receipt['voided']) {
+            throw HttpException::conflict('receipt_voided', 'This receipt was voided, so it cannot go to the EFD.');
+        }
+        $reason = (string) ($v['resend_reason'] ?? '');
+
+        $sent = Database::transaction(function () use ($receipt, $reason, $ctx): array {
+            // One at a time per receipt, so a double click cannot hand out two first files.
+            Database::one('SELECT id FROM payments WHERE id = :id FOR UPDATE', ['id' => $receipt['id']]);
+            $attempt = (int) Database::value('SELECT COALESCE(MAX(attempt_no), 0) FROM efd_prints WHERE payment_id = :id', ['id' => $receipt['id']]) + 1;
+            if ($attempt > 1 && $reason === '') {
+                throw HttpException::conflict('efd_already_sent', 'This receipt was already sent to the EFD. Sending it again prints a second fiscal receipt.');
+            }
+            if ($attempt > 1 && mb_strlen($reason) < 5) {
+                throw HttpException::validation(['resend_reason' => 'Say why it is being sent again (at least 5 characters).']);
+            }
+            $efd = EfdService::build($receipt['patient']['full_name'], $receipt['items'], $receipt['amount'], $receipt['receipt_no']);
+            $fileName = EfdService::fileName($receipt['receipt_no'], $attempt);
+            Database::insert(
+                'INSERT INTO efd_prints (payment_id, attempt_no, file_name, total_amount, content_sha256, resend_reason, created_at, created_by)
+                 VALUES (:payment, :attempt, :file, :total, :sha, :reason, UTC_TIMESTAMP(3), :by)',
+                ['payment' => $receipt['id'], 'attempt' => $attempt, 'file' => $fileName, 'total' => $efd['total'],
+                 'sha' => hash('sha256', $efd['content']), 'reason' => $attempt > 1 ? $reason : null, 'by' => $ctx->userId]
+            );
+            return ['file_name' => $fileName, 'content' => $efd['content'], 'attempt' => $attempt, 'total' => (float) $efd['total']];
+        });
+
+        $resent = $sent['attempt'] > 1;
+        Audit::log('cashier', $resent ? 'efd.resent' : 'efd.sent',
+            ($resent ? "Re-sent receipt {$receipt['receipt_no']} to the EFD (file {$sent['attempt']}): $reason" : "Sent receipt {$receipt['receipt_no']} to the EFD"),
+            'receipt', $receipt['receipt_no'], ['file' => $sent['file_name']]);
+        if ($receipt['patient']['id'] !== null) {
+            Audit::access($receipt['patient']['id'], 'cashier', 'print', 'efd_receipt', $receipt['receipt_no']);
+        }
+        return ['efd' => $sent, 'receipt' => $this->receiptData($receipt['id'])];
+    }
+
     // ─── Helpers ─────────────────────────────────────────────────────────
 
     private function lockPending(int $billId, int $rowVersion): array
@@ -373,6 +419,13 @@ final class BillController
             return null;
         }
         $items = Database::all('SELECT description, quantity, unit_price, line_total FROM bill_items WHERE bill_id = :id ORDER BY id', ['id' => (int) $r['bill_id']]);
+        $efd = Database::one(
+            "SELECT COUNT(*) AS sent, MAX(e.created_at) AS last_at,
+                    (SELECT TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) FROM efd_prints l JOIN users u ON u.id = l.created_by
+                      WHERE l.payment_id = :p2 ORDER BY l.attempt_no DESC LIMIT 1) AS last_by
+               FROM efd_prints e WHERE e.payment_id = :p1",
+            ['p1' => $paymentId, 'p2' => $paymentId]
+        );
         return [
             'id' => (int) $r['id'],
             'receipt_no' => $r['receipt_no'],
@@ -394,6 +447,12 @@ final class BillController
             'items' => array_map(static fn (array $i) => [
                 'description' => $i['description'], 'quantity' => (float) $i['quantity'], 'unit_price' => (float) $i['unit_price'], 'line_total' => (float) $i['line_total'],
             ], $items),
+            // Fiscal receipt: how many files went to the EFD, and the last one.
+            'efd' => [
+                'sent' => (int) $efd['sent'],
+                'last_at' => Format::utc($efd['last_at']),
+                'last_by' => $efd['last_by'],
+            ],
         ];
     }
 }

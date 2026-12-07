@@ -24,6 +24,10 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `glaucoma-label-browser.mjs` | GL label on clinical screens for glaucoma patients |
 | `room-change.mjs` | Reception changes a waiting visit's consultation or optometry room (reason, history, audit); locked once the clinician starts |
 | `room-change-browser.mjs` | The Change Room window on screen |
+| `doctors-report.mjs` | Doctors' Queues report: waiting by room, who each doctor is with, patients each doctor attended; permission `reports.doctors` |
+| `doctors-report-browser.mjs` | The same on screen |
+| `efd.mjs` | Fiscal (EFD) receipt file: the guide's format, names cleaned, a discount spread so the lines add up to R_PM1; sent once, a re-send needs a reason and is logged; voided receipts and other roles refused |
+| `efd-browser.mjs` | Print EFD on the receipt window saves the file; "Send to EFD Again" asks first and takes a reason |
 | `results-history.mjs` | Doctors read test results (consultation, history, bell alerts); fuller patient history; nurses see status only |
 | `results-history-browser.mjs` | The same on screen, signed in as a Doctor and as a nurse |
 | `optometry-orders.mjs` | Optometry books investigations and reads results (Optometrist role), records biometry; Theatre uses the latest biometry |

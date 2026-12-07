@@ -105,6 +105,7 @@ return static function (Router $r): void {
     $r->add('POST', '/bills/{id}/discount-request', [BillController::class, 'discountRequest'], 'payments.discount.request');
     $r->add('POST', '/bills/{id}/cancel-request',   [BillController::class, 'cancelRequest'],   'payments.cancel.request');
     $r->add('GET',  '/receipts/{id}',               [BillController::class, 'receipt'],         Router::AUTH);
+    $r->add('POST', '/receipts/{id}/efd',           [BillController::class, 'efd'],             'payments.efd_print');
 
     // Refunds
     $r->add('GET',  '/refunds',             [RefundController::class, 'index'],    'refunds.view');

@@ -25,6 +25,8 @@ run "booking count"       node booking-count-browser.mjs
 run "glaucoma label"      node glaucoma-label-browser.mjs
 run "room change api"     node room-change.mjs
 run "room change browser" node room-change-browser.mjs
+run "doctors report api"  node doctors-report.mjs
+run "doctors report browser" node doctors-report-browser.mjs
 run "multi rx browser"    node multi-rx-browser.mjs
 run "self approval"       node self-approval.mjs
 run "searchable dropdowns" node searchable-select-browser.mjs
@@ -74,6 +76,8 @@ run "store item removal"      node store-item-removal.mjs
 run "store item removal browser" node store-item-removal-browser.mjs
 run "paediatric va"           node paediatric-va.mjs
 run "paediatric va browser"   node paediatric-va-browser.mjs
+run "efd receipts api"       node efd.mjs
+run "efd receipts browser"   node efd-browser.mjs
 run "all screens"         node smoke-modules.mjs
 
 if [ -n "$FAILED" ]; then printf "\nSuites that failed or crashed:%b\n" "$FAILED"; exit 1; fi

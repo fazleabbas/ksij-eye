@@ -303,7 +303,63 @@ function csShowReceipt(receipt) {
   document.getElementById('rc-subtitle').textContent = receipt.receipt_no;
   document.getElementById('rc-meta').textContent = `${receipt.cashier} · ${KSI.fmtDateTime(receipt.received_at)}`;
   document.getElementById('rc-content').innerHTML = csReceiptHtml(receipt);
+  csSyncEfdButton(receipt);
   openModal('modal-receipt');
+}
+
+// ── Fiscal (EFD) receipt ──
+// The browser saves a text file; on the cashier's PC the download folder is C:\dpool\in,
+// where the EFD service picks it up and prints the fiscal receipt.
+function csSyncEfdButton(receipt) {
+  const efd = receipt.efd || { sent: 0 };
+  document.getElementById('rc-efd-btn').style.display = !receipt.voided && KSI.can('payments.efd_print') ? '' : 'none';
+  document.getElementById('rc-efd-label').textContent = efd.sent ? 'Send to EFD Again' : 'Print EFD';
+  if (efd.sent) {
+    document.getElementById('rc-meta').textContent += ` · EFD sent${efd.sent > 1 ? ` ${efd.sent}×` : ''} ${KSI.fmtDateTime(efd.last_at)}`;
+  }
+}
+
+async function csSendEfd() {
+  const receipt = CASH_UI.receipt;
+  if (!receipt) return;
+  let reason = '';
+  if (receipt.efd?.sent) {
+    if (!confirm(`${receipt.receipt_no} was already sent to the EFD${receipt.efd.sent > 1 ? ` ${receipt.efd.sent} times` : ''}, last by ${receipt.efd.last_by} ${KSI.fmtDateTime(receipt.efd.last_at)}.
+
+`
+      + 'Sending it again prints ANOTHER fiscal receipt. Only do this if the EFD did not print it.')) return;
+    reason = (prompt('Why is it being sent again? (e.g. the EFD was switched off)') || '').trim();
+    if (!reason) return;
+    if (reason.length < 5) {
+      showToast('Not sent', 'Say why it is being sent again (at least 5 characters).', 'error');
+      return;
+    }
+  }
+  const result = await admBusy(document.getElementById('rc-efd-btn'), async () => {
+    try {
+      return await KSI.post(`receipts/${receipt.id}/efd`, reason ? { resend_reason: reason } : {});
+    } catch (error) {
+      showToast('EFD receipt not sent', error.message, 'error');
+      // Someone else sent it meanwhile: show the receipt as it now stands.
+      if (error.code === 'efd_already_sent') csOpenReceipt(receipt.id);
+      return null;
+    }
+  });
+  if (!result) return;
+  csDownloadText(result.efd.file_name, result.efd.content);
+  csShowReceipt(result.receipt);
+  showToast('Sent to the EFD', `${result.efd.file_name} — the fiscal receipt prints in a moment.`, 'success');
+}
+
+function csDownloadText(fileName, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function csOpenReceipt(paymentId) {

@@ -59,7 +59,7 @@ const KSI = (() => {
     'stores-lpos': ['stores.procurement.view'],
     'stores-grns': ['stores.grn.view'],
     'stores-history': ['stores.procurement.view'],
-    'report-terminal': ['reports.view'],
+    'report-terminal': ['reports.view', 'reports.doctors'],
     'report-master': ['reports.view'],
     'report-financial': ['reports.financial'],
     'report-investigation': ['reports.clinical'],
