@@ -54,8 +54,12 @@ function rpTypeChanged() {
 /** Only show the filters a report actually uses. */
 function rpShowFilters() {
   const statuses = RP.options?.statuses?.[RP.type] || [];
-  // A live report (stock) shows what there is now, so it has no dates to choose.
-  ['rp-from', 'rp-to'].forEach(id => { document.getElementById(id).style.display = rpDefinition()?.live ? 'none' : ''; });
+  // A live report (stock) is at one moment: one date, the day it is as at (today unless chosen).
+  const live = !!rpDefinition()?.live;
+  document.getElementById('rp-from').style.display = live ? 'none' : '';
+  const to = document.getElementById('rp-to');
+  to.title = live ? 'As at the end of this day' : 'To';
+  if (RP.options?.today) to.max = live ? RP.options.today : '';
   const status = document.getElementById('rp-status');
   status.style.display = statuses.length ? '' : 'none';
   if (statuses.length && status.dataset.type !== RP.type) {
@@ -172,7 +176,8 @@ function rpRender() {
 }
 
 function rpPeriod(report) {
-  return report.live ? `As at ${KSI.fmtDateTime(report.generated_at)}` : `${report.from} to ${report.to}`;
+  if (!report.live) return `${report.from} to ${report.to}`;
+  return report.to < (RP.options?.today || '') ? `As at the end of ${report.to}` : `As at ${KSI.fmtDateTime(report.generated_at)}`;
 }
 
 function rpAlign(column) {

@@ -33,7 +33,7 @@ final class ReportService
         'optical' => ['title' => 'Optical Orders', 'permission' => 'reports.view', 'days' => 0],
         'pharmacy' => ['title' => 'Pharmacy', 'permission' => 'reports.view', 'days' => 0],
         'stores' => ['title' => 'Stores and Procurement', 'permission' => 'reports.view', 'days' => 0],
-        // Stock as it stands now: 'live' reports have no period.
+        // Stock at one moment, not over a period: now, or at the end of a chosen day ('live').
         'stock' => ['title' => 'Stock Report', 'permission' => 'reports.view', 'days' => 0, 'live' => true],
         'mtuha_main' => ['title' => 'Main MTUHA Register', 'permission' => 'mtuha.view', 'days' => 0],
         'mtuha_surgery' => ['title' => 'Surgery MTUHA Register', 'permission' => 'mtuha.view', 'days' => 0],
@@ -49,7 +49,7 @@ final class ReportService
         }
         [$from, $to] = empty($definition['live'])
             ? self::period($filters, (int) $definition['days'])
-            : [Format::localToday(), Format::localToday()];
+            : array_fill(0, 2, self::asAt($filters));
         $report = match ($type) {
             'collections' => self::collections($from, $to, $filters),
             'financial' => self::financial($from, $to, $filters),
@@ -60,7 +60,7 @@ final class ReportService
             'optical' => self::optical($from, $to, $filters),
             'pharmacy' => self::pharmacy($from, $to, $filters),
             'stores' => self::stores($from, $to, $filters),
-            'stock' => self::stock($filters),
+            'stock' => self::stock($to, $filters),
             'mtuha_main' => self::mtuhaMain($from, $to, $filters),
             'mtuha_surgery' => self::mtuhaSurgery($from, $to, $filters),
             'pediatric' => self::clinicRegister('pediatric', $from, $to, $filters),
@@ -85,6 +85,14 @@ final class ReportService
             [$from, $to] = [$to, $from];
         }
         return [$from, $to];
+    }
+
+    /** The day a live report is as at: the chosen date, never later than today. */
+    private static function asAt(array $filters): string
+    {
+        $today = Format::localToday();
+        $day = (string) ($filters['to'] ?? '');
+        return Format::isDate($day) && $day < $today ? $day : $today;
     }
 
     private static function utcRange(string $from, string $to): array
@@ -977,18 +985,37 @@ final class ReportService
      * What the store and the pharmacy hold now, item by item, under Medicine (by form: tablets,
      * eye drops …, and surgical supplies) and Other (every other store category).
      * A store item linked to a medicine shares that medicine's line; null means "not kept there".
+     * For an earlier day, each balance is today's less every movement made after that day ended,
+     * and the items are those that existed then: added by that day and not yet removed.
+     * Movements are kept in UTC and compared with the end of the local day.
      */
-    private static function stock(array $filters): array
+    private static function stock(string $asAt, array $filters): array
     {
-        $items = Database::all(
-            'SELECT i.name, i.category, i.unit, i.quantity, i.drug_id, d.name AS drug_name, d.dosage_form
-               FROM store_items i LEFT JOIN drugs d ON d.id = i.drug_id
-              WHERE i.is_active = 1 ORDER BY i.id'
-        );
+        $past = $asAt < Format::localToday();
+        $end = Format::localDateToUtc($asAt, true);
+        $items = $past
+            ? Database::all(
+                'SELECT i.name, i.category, i.unit, i.drug_id, d.name AS drug_name, d.dosage_form,
+                        i.quantity - COALESCE((SELECT SUM(m.change_qty) FROM store_stock_movements m
+                                                WHERE m.item_id = i.id AND m.created_at >= :end), 0) AS quantity
+                   FROM store_items i LEFT JOIN drugs d ON d.id = i.drug_id
+                  WHERE i.created_at < :end2 AND (i.is_active = 1 OR i.removed_at >= :end3) ORDER BY i.id',
+                ['end' => $end, 'end2' => $end, 'end3' => $end]
+            )
+            : Database::all(
+                'SELECT i.name, i.category, i.unit, i.quantity, i.drug_id, d.name AS drug_name, d.dosage_form
+                   FROM store_items i LEFT JOIN drugs d ON d.id = i.drug_id
+                  WHERE i.is_active = 1 ORDER BY i.id'
+            );
         $medicines = Database::all(
-            'SELECT d.id, d.name, d.dosage_form, s.quantity
-               FROM pharmacy_stock s JOIN drugs d ON d.id = s.drug_id
-              WHERE d.is_active = 1 OR s.quantity > 0'
+            'SELECT * FROM (
+                SELECT d.id, d.name, d.dosage_form, d.is_active,
+                       s.quantity - COALESCE((SELECT SUM(m.change_qty) FROM pharmacy_stock_movements m
+                                               WHERE m.drug_id = s.drug_id AND m.created_at >= :end), 0) AS quantity
+                  FROM pharmacy_stock s JOIN drugs d ON d.id = s.drug_id
+                 WHERE d.created_at < :end2
+             ) x WHERE x.is_active = 1 OR x.quantity > 0',
+            ['end' => $end, 'end2' => $end]
         );
         $form = static fn (?string $name): string => trim((string) $name) === '' ? 'Other medicines' : trim((string) $name);
         $lines = [];

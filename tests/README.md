@@ -15,7 +15,7 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `uat-round1-browser.mjs` | The same corrections, seen on screen |
 | `uat-round4.mjs` | Reception → Optometry, doctor's Clinical History and referral to Optometry (reopening the optometry record), discounts inside the Financial Summary |
 | `uat-round4-browser.mjs` | The same, on screen (form order, rooms, Optometry after a doctor's referral, report tables) |
-| `stock-report.mjs` | Stock Report: store and pharmacy side by side, grouped, totals add up |
+| `stock-report.mjs` | Stock Report: store and pharmacy side by side, grouped, totals add up; as at an earlier day |
 | `stock-report-browser.mjs` | The same on screen |
 | `copy-to-final-browser.mjs` | Copy to Final on the doctor's form |
 | `test-colours-browser.mjs` | Each diagnostic test has its own colour |

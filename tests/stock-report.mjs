@@ -40,4 +40,15 @@ for (const k of ['store', 'pharmacy', 'total']) {
 }
 equal('search narrows the items and totals', (await stock(`Rep Paper ${run}`)).rows.at(-1).total, 7);
 check('a search with no match is empty', (await stock(`nothing ${run}`)).rows.length === 0);
+
+// As at an earlier day: items added since are not there yet, and a later date means today.
+const today = options.today ?? (await get('reports/options')).today;
+const yesterday = new Date(new Date(today + 'T00:00:00Z').getTime() - 86400000).toISOString().slice(0, 10);
+const asAt = async (day, search = '') => (await get(`reports/run?type=stock&to=${day}&search=${encodeURIComponent(search)}`)).report;
+const past = await asAt(yesterday, `Rep Gauze ${run}`);
+equal('as at yesterday it is dated yesterday', past.to, yesterday);
+check('an item added today is not in yesterday’s stock', !past.rows.some(x => x.item.startsWith(`Rep Gauze ${run}`)));
+const future = await asAt('2999-01-01', `Rep Gauze ${run}`);
+equal('a date after today is today', future.to, today);
+equal('and shows today’s stock', future.rows.find(x => x.level === 2)?.store, 5);
 finish('stock report');
