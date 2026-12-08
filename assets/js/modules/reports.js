@@ -154,6 +154,7 @@ function rpRender() {
     <div class="stat-card">
       <div class="stat-num" style="font-size:${k.money ? '16px' : '20px'}">${k.money ? 'TZS ' + KSI.fmtMoney(k.value) : KSI.esc(String(k.value))}</div>
       <div class="stat-label">${KSI.esc(k.label)}</div>
+      ${k.hint ? `<div style="font-size:11px;color:var(--text-3);margin-top:4px;line-height:1.35">${KSI.esc(k.hint)}</div>` : ''}
     </div>`).join('');
 
   document.getElementById('rp-summary').innerHTML = rpSummaryTables(report).map(table => `

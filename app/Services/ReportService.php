@@ -34,7 +34,7 @@ final class ReportService
         'pharmacy' => ['title' => 'Pharmacy', 'permission' => 'reports.view', 'days' => 0],
         'stores' => ['title' => 'Stores and Procurement', 'permission' => 'reports.view', 'days' => 0],
         // Stock at one moment, not over a period: now, or at the end of a chosen day ('live').
-        'doctors' => ['title' => "Doctors' Queues and Patients Attended", 'permission' => 'reports.doctors', 'days' => 0],
+        'doctors' => ['title' => "Doctors' and Optometry Queues and Patients Attended", 'permission' => 'reports.doctors', 'days' => 0],
         'stock' => ['title' => 'Stock Report', 'permission' => 'reports.view', 'days' => 0, 'live' => true],
         'mtuha_main' => ['title' => 'Main MTUHA Register', 'permission' => 'mtuha.view', 'days' => 0],
         'mtuha_surgery' => ['title' => 'Surgery MTUHA Register', 'permission' => 'mtuha.view', 'days' => 0],
@@ -354,7 +354,8 @@ final class ReportService
                 ['label' => 'Billed', 'value' => self::money($billed), 'money' => true],
                 ['label' => 'Collected', 'value' => self::money($collected), 'money' => true],
                 ['label' => 'Discounts given', 'value' => self::money($discounts), 'money' => true],
-                ['label' => 'Still owed', 'value' => self::money($outstanding), 'money' => true],
+                ['label' => 'Not yet paid', 'value' => self::money($outstanding), 'money' => true,
+                    'hint' => 'Bills of this period still waiting at the cashier: the amount due after discount, less anything already paid. Cancelled bills are not counted.'],
                 ...$discountSection['kpis'],
             ],
             'summaries' => $discountSection['summaries'],
@@ -983,157 +984,196 @@ final class ReportService
         ];
     }
 
-    // ─── Doctors' queues ─────────────────────────────────────────────────
+    // ─── Doctors' and optometry queues ───────────────────────────────────
+
+    /** The departments in the queues report: their clinical stage, room list, record table and staff. */
+    private const QUEUE_DEPARTMENTS = [
+        'ophthalmology' => ['label' => 'Ophthalmology', 'rooms' => 'consultation_room',
+            'table' => 'ophthalmology_consultations', 'designations' => ['ophthalmologist', 'surgeon']],
+        'optometry' => ['label' => 'Optometry', 'rooms' => 'optometry_room',
+            'table' => 'optometry_assessments', 'designations' => ['optometrist']],
+    ];
 
     /**
-     * Each consultation room's queue right now (today's visits), who each doctor is with,
-     * and how many patients each doctor attended (completed consultations) in the period.
-     * Patients wait for a room, not a named doctor: a doctor owns a patient once they start.
+     * Each consultation and optometry room's queue right now (today's visits), who each doctor and
+     * optometrist is with, and how many patients each attended (completed records) in the period.
+     * Patients wait for a room, not a named person: the clinician owns a patient once they start.
      */
     private static function doctors(string $from, string $to, array $filters): array
     {
-        $waiting = ClinicalService::STAGES['ophthalmology']['waiting'];
-        [$waitingIn, $params] = Database::in('w', $waiting);
-        [$queuedIn, $queuedParams] = Database::in('q', $waiting);
-        $now = Database::all(
-            "SELECT v.id, v.visit_no, v.room, v.status, v.is_emergency, v.is_fast_track, v.attending_user_id,
-                    TIMESTAMPDIFF(MINUTE, v.attending_since, UTC_TIMESTAMP(3)) AS with_minutes,
-                    DATE_FORMAT(CONVERT_TZ(v.attending_since, '+00:00', '+03:00'),
-                        IF(DATE(CONVERT_TZ(v.attending_since, '+00:00', '+03:00')) = :today2, '%H:%i', '%Y-%m-%d %H:%i')) AS with_since,
-                    TIMESTAMPDIFF(MINUTE, (SELECT MAX(h.changed_at) FROM visit_status_history h
-                                            WHERE h.visit_id = v.id AND h.to_status IN ($queuedIn)), UTC_TIMESTAMP(3)) AS wait_minutes,
-                    TRIM(CONCAT_WS(' ', au.first_name, au.last_name)) AS doctor,
-                    p.id AS patient_id, p.reg_no, p.first_name_enc, p.middle_name_enc, p.last_name_enc, p.gender, p.date_of_birth_enc
-               FROM visits v
-               JOIN patients p ON p.id = v.patient_id
-               LEFT JOIN users au ON au.id = v.attending_user_id
-              WHERE (v.status IN ($waitingIn) AND v.visit_date = :today)
-                 OR (v.status = 'in_progress' AND v.clinical_stage = 'ophthalmology')
-              ORDER BY v.attending_since, v.id",
-            $params + $queuedParams + ['today' => Format::localToday(), 'today2' => Format::localToday()]
-        );
+        $search = $filters['search'] ?? '';
+        $roomRows = [];
+        $seeingAll = [];
+        $staffRows = [];
+        $kpis = [];
+        $totals = static fn (array $rows, string $key) => array_sum(array_column(array_filter($rows, static fn (array $r) => !isset($r['level'])), $key));
 
-        // Waiting now, by room: every listed room, even when empty, then any other room in use.
-        $rooms = [];
-        foreach (Database::all("SELECT value FROM lookup_values WHERE list_code = 'consultation_room' AND is_active = 1 ORDER BY sort_order, value") as $r) {
-            $rooms[$r['value']] = ['room' => $r['value'], 'waiting' => 0, 'emergency' => 0, 'fast_track' => 0, 'longest' => null, 'doctors' => []];
-        }
-        $seeing = [];
-        foreach ($now as $v) {
-            $room = (string) $v['room'] !== '' ? (string) $v['room'] : 'No room';
-            $rooms[$room] ??= ['room' => $room, 'waiting' => 0, 'emergency' => 0, 'fast_track' => 0, 'longest' => null, 'doctors' => []];
-            if ($v['status'] === 'in_progress') {
-                $rooms[$room]['doctors'][$v['doctor']] = true;
-                $patient = PatientService::brief($v);
-                $seeing[] = [
-                    'doctor' => $v['doctor'], 'patient' => $patient['full_name'], 'reg_no' => $patient['reg_no'],
-                    'visit_no' => $v['visit_no'], 'room' => $room, 'since' => $v['with_since'],
-                    'minutes' => self::minutes($v['with_minutes']), 'doctor_id' => (int) $v['attending_user_id'],
-                ];
-                continue;
+        foreach (self::QUEUE_DEPARTMENTS as $stage => $dept) {
+            $label = $dept['label'];
+            $table = $dept['table'];
+            $waiting = ClinicalService::STAGES[$stage]['waiting'];
+            [$waitingIn, $params] = Database::in('w', $waiting);
+            [$queuedIn, $queuedParams] = Database::in('q', $waiting);
+            $now = Database::all(
+                "SELECT v.id, v.visit_no, v.room, v.status, v.is_emergency, v.is_fast_track, v.attending_user_id,
+                        TIMESTAMPDIFF(MINUTE, v.attending_since, UTC_TIMESTAMP(3)) AS with_minutes,
+                        DATE_FORMAT(CONVERT_TZ(v.attending_since, '+00:00', '+03:00'),
+                            IF(DATE(CONVERT_TZ(v.attending_since, '+00:00', '+03:00')) = :today2, '%H:%i', '%Y-%m-%d %H:%i')) AS with_since,
+                        TIMESTAMPDIFF(MINUTE, (SELECT MAX(h.changed_at) FROM visit_status_history h
+                                                WHERE h.visit_id = v.id AND h.to_status IN ($queuedIn)), UTC_TIMESTAMP(3)) AS wait_minutes,
+                        TRIM(CONCAT_WS(' ', au.first_name, au.last_name)) AS doctor,
+                        p.id AS patient_id, p.reg_no, p.first_name_enc, p.middle_name_enc, p.last_name_enc, p.gender, p.date_of_birth_enc
+                   FROM visits v
+                   JOIN patients p ON p.id = v.patient_id
+                   LEFT JOIN users au ON au.id = v.attending_user_id
+                  WHERE (v.status IN ($waitingIn) AND v.visit_date = :today)
+                     OR (v.status = 'in_progress' AND v.clinical_stage = :stage)
+                  ORDER BY v.attending_since, v.id",
+                $params + $queuedParams + ['today' => Format::localToday(), 'today2' => Format::localToday(), 'stage' => $stage]
+            );
+
+            // Waiting now, by room: every listed room, even when empty, then any other room in use.
+            $blank = static fn (string $room) => ['department' => $label, 'room' => $room, 'waiting' => 0, 'emergency' => 0,
+                'fast_track' => 0, 'longest' => null, 'doctors' => []];
+            $rooms = [];
+            foreach (Database::all('SELECT value FROM lookup_values WHERE list_code = :l AND is_active = 1 ORDER BY sort_order, value', ['l' => $dept['rooms']]) as $r) {
+                $rooms[$r['value']] = $blank($r['value']);
             }
-            $rooms[$room]['waiting']++;
-            $rooms[$room]['emergency'] += (int) $v['is_emergency'];
-            $rooms[$room]['fast_track'] += (int) $v['is_fast_track'];
-            $rooms[$room]['longest'] = max($rooms[$room]['longest'] ?? 0, (int) $v['wait_minutes']);
-        }
-        $roomRows = array_map(static fn (array $r) => [
-            'room' => $r['room'], 'waiting' => $r['waiting'], 'emergency' => $r['emergency'], 'fast_track' => $r['fast_track'],
-            'longest' => $r['waiting'] ? self::minutes($r['longest']) : '', 'doctors' => implode(', ', array_keys($r['doctors'])),
-        ], array_values($rooms));
-        $totalWaiting = array_sum(array_column($roomRows, 'waiting'));
-        $roomRows[] = ['level' => 0, 'room' => 'All rooms', 'waiting' => $totalWaiting,
-            'emergency' => array_sum(array_column($roomRows, 'emergency')), 'fast_track' => array_sum(array_column($roomRows, 'fast_track')),
-            'longest' => '', 'doctors' => count($seeing) . ' being seen'];
+            $seeing = [];
+            // A patient sent on from the other department keeps that department's room: not one of these.
+            $otherRooms = array_column(Database::all('SELECT value FROM lookup_values WHERE list_code IN (:a, :b) AND list_code <> :own',
+                ['a' => 'consultation_room', 'b' => 'optometry_room', 'own' => $dept['rooms']]), 'value');
+            foreach ($now as $v) {
+                $room = (string) $v['room'];
+                if ($room === '' || (!isset($rooms[$room]) && in_array($room, $otherRooms, true))) {
+                    $room = $stage === 'optometry' ? 'No optometry room' : 'No consultation room';
+                }
+                $rooms[$room] ??= $blank($room);
+                if ($v['status'] === 'in_progress') {
+                    $rooms[$room]['doctors'][$v['doctor']] = true;
+                    $patient = PatientService::brief($v);
+                    $seeing[] = [
+                        'department' => $label, 'doctor' => $v['doctor'], 'patient' => $patient['full_name'], 'reg_no' => $patient['reg_no'],
+                        'visit_no' => $v['visit_no'], 'room' => $room, 'since' => $v['with_since'],
+                        'minutes' => self::minutes($v['with_minutes']), 'doctor_id' => (int) $v['attending_user_id'],
+                    ];
+                    continue;
+                }
+                $rooms[$room]['waiting']++;
+                $rooms[$room]['emergency'] += (int) $v['is_emergency'];
+                $rooms[$room]['fast_track'] += (int) $v['is_fast_track'];
+                $rooms[$room]['longest'] = max($rooms[$room]['longest'] ?? 0, (int) $v['wait_minutes']);
+            }
+            $deptRooms = array_map(static fn (array $r) => [
+                'department' => $r['department'], 'room' => $r['room'], 'waiting' => $r['waiting'], 'emergency' => $r['emergency'],
+                'fast_track' => $r['fast_track'], 'longest' => $r['waiting'] ? self::minutes($r['longest']) : '',
+                'doctors' => implode(', ', array_keys($r['doctors'])),
+            ], array_values($rooms));
+            $deptWaiting = $totals($deptRooms, 'waiting');
+            $roomRows = [...$roomRows, ...$deptRooms, ['level' => 0, 'department' => $label, 'room' => "All $label rooms",
+                'waiting' => $deptWaiting, 'emergency' => $totals($deptRooms, 'emergency'), 'fast_track' => $totals($deptRooms, 'fast_track'),
+                'longest' => '', 'doctors' => count($seeing) . ' being seen']];
+            $kpis[] = ['label' => $stage === 'optometry' ? 'Waiting for Optometry now' : 'Waiting for a doctor now', 'value' => $deptWaiting];
 
-        // Attended in the period: consultations each doctor completed.
-        $done = Database::all(
-            "SELECT c.completed_by AS id, COUNT(*) AS attended, COUNT(DISTINCT c.patient_id) AS patients,
-                    SUM(v.visit_type = 'consultation') AS consultations, SUM(v.visit_type = 'follow_up') AS follow_ups,
-                    SUM(v.is_emergency) AS emergencies,
-                    DATE_FORMAT(CONVERT_TZ(MIN(c.completed_at), '+00:00', '+03:00'), '%Y-%m-%d %H:%i') AS first_done,
-                    DATE_FORMAT(CONVERT_TZ(MAX(c.completed_at), '+00:00', '+03:00'), '%Y-%m-%d %H:%i') AS last_done
-               FROM ophthalmology_consultations c
-               JOIN visits v ON v.id = c.visit_id
-              WHERE c.status = 'completed' AND c.completed_at >= :from AND c.completed_at < :to
-              GROUP BY c.completed_by",
-            self::utcRange($from, $to)
-        );
-        $drafts = Database::all(
-            "SELECT c.created_by AS id, COUNT(*) AS n FROM ophthalmology_consultations c
-               JOIN visits v ON v.id = c.visit_id
-              WHERE c.status = 'draft' AND v.status NOT IN ('completed', 'cancelled')
-              GROUP BY c.created_by"
-        );
-        // Every active ophthalmologist is listed, with noughts on a day they saw no one.
-        $doctors = Database::all(
-            "SELECT DISTINCT u.id, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS name
-               FROM users u
-               LEFT JOIN user_designations ud ON ud.user_id = u.id
-               LEFT JOIN designations d ON d.id = ud.designation_id
-              WHERE (u.status = 'active' AND d.code IN ('ophthalmologist', 'surgeon'))
-                 OR u.id IN (SELECT completed_by FROM ophthalmology_consultations
-                              WHERE status = 'completed' AND completed_at >= :from AND completed_at < :to)
-                 OR u.id IN (SELECT attending_user_id FROM visits WHERE status = 'in_progress' AND clinical_stage = 'ophthalmology')",
-            self::utcRange($from, $to)
-        );
-        $doneBy = array_column($done, null, 'id');
-        $draftsBy = array_column($drafts, 'n', 'id');
-        $withBy = array_count_values(array_column($seeing, 'doctor_id'));
-        $rows = array_map(static function (array $u) use ($doneBy, $draftsBy, $withBy): array {
-            $d = $doneBy[$u['id']] ?? [];
-            return [
-                'doctor' => $u['name'],
-                'attended' => (int) ($d['attended'] ?? 0),
-                'patients' => (int) ($d['patients'] ?? 0),
-                'consultations' => (int) ($d['consultations'] ?? 0),
-                'follow_ups' => (int) ($d['follow_ups'] ?? 0),
-                'emergencies' => (int) ($d['emergencies'] ?? 0),
-                'with_now' => $withBy[(int) $u['id']] ?? 0,
-                'drafts' => (int) ($draftsBy[$u['id']] ?? 0),
-                'first_done' => $d['first_done'] ?? '',
-                'last_done' => $d['last_done'] ?? '',
-            ];
-        }, $doctors);
-        $rows = self::search($rows, $filters['search'] ?? '', ['doctor']);
-        usort($rows, static fn (array $a, array $b) => [$b['attended'], $a['doctor']] <=> [$a['attended'], $b['doctor']]);
-        $sum = static fn (string $key) => array_sum(array_column($rows, $key));
-        $attended = $sum('attended');
-        if ($rows) {
-            $rows[] = ['level' => 0, 'doctor' => 'All doctors', 'attended' => $attended, 'patients' => $sum('patients'),
-                'consultations' => $sum('consultations'), 'follow_ups' => $sum('follow_ups'), 'emergencies' => $sum('emergencies'),
-                'with_now' => $sum('with_now'), 'drafts' => $sum('drafts'), 'first_done' => '', 'last_done' => ''];
+            // Attended in the period: records each clinician completed.
+            $done = Database::all(
+                "SELECT c.completed_by AS id, COUNT(*) AS attended, COUNT(DISTINCT c.patient_id) AS patients,
+                        SUM(v.visit_type = 'consultation') AS consultations, SUM(v.visit_type = 'follow_up') AS follow_ups,
+                        SUM(v.is_emergency) AS emergencies,
+                        DATE_FORMAT(CONVERT_TZ(MIN(c.completed_at), '+00:00', '+03:00'), '%Y-%m-%d %H:%i') AS first_done,
+                        DATE_FORMAT(CONVERT_TZ(MAX(c.completed_at), '+00:00', '+03:00'), '%Y-%m-%d %H:%i') AS last_done
+                   FROM $table c
+                   JOIN visits v ON v.id = c.visit_id
+                  WHERE c.status = 'completed' AND c.completed_at >= :from AND c.completed_at < :to
+                  GROUP BY c.completed_by",
+                self::utcRange($from, $to)
+            );
+            $drafts = Database::all(
+                "SELECT c.created_by AS id, COUNT(*) AS n FROM $table c
+                   JOIN visits v ON v.id = c.visit_id
+                  WHERE c.status = 'draft' AND v.status NOT IN ('completed', 'cancelled')
+                  GROUP BY c.created_by"
+            );
+            // Every active clinician of the department is listed, with noughts on a day they saw no one.
+            [$desigIn, $desigParams] = Database::in('d', $dept['designations']);
+            $staff = Database::all(
+                "SELECT DISTINCT u.id, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS name
+                   FROM users u
+                   LEFT JOIN user_designations ud ON ud.user_id = u.id
+                   LEFT JOIN designations d ON d.id = ud.designation_id
+                  WHERE (u.status = 'active' AND d.code IN ($desigIn))
+                     OR u.id IN (SELECT completed_by FROM $table
+                                  WHERE status = 'completed' AND completed_at >= :from AND completed_at < :to)
+                     OR u.id IN (SELECT attending_user_id FROM visits WHERE status = 'in_progress' AND clinical_stage = :stage)",
+                $desigParams + self::utcRange($from, $to) + ['stage' => $stage]
+            );
+            $doneBy = array_column($done, null, 'id');
+            $draftsBy = array_column($drafts, 'n', 'id');
+            $withBy = array_count_values(array_column($seeing, 'doctor_id'));
+            $rows = array_map(static function (array $u) use ($label, $doneBy, $draftsBy, $withBy): array {
+                $d = $doneBy[$u['id']] ?? [];
+                return [
+                    'department' => $label,
+                    'doctor' => $u['name'],
+                    'attended' => (int) ($d['attended'] ?? 0),
+                    'patients' => (int) ($d['patients'] ?? 0),
+                    'consultations' => (int) ($d['consultations'] ?? 0),
+                    'follow_ups' => (int) ($d['follow_ups'] ?? 0),
+                    'emergencies' => (int) ($d['emergencies'] ?? 0),
+                    'with_now' => $withBy[(int) $u['id']] ?? 0,
+                    'drafts' => (int) ($draftsBy[$u['id']] ?? 0),
+                    'first_done' => $d['first_done'] ?? '',
+                    'last_done' => $d['last_done'] ?? '',
+                ];
+            }, $staff);
+            $rows = self::search($rows, $search, ['doctor']);
+            usort($rows, static fn (array $a, array $b) => [$b['attended'], $a['doctor']] <=> [$a['attended'], $b['doctor']]);
+            if ($rows) {
+                $rows[] = self::attendedTotal($rows, 1, "All $label");
+            }
+            $staffRows = [...$staffRows, ...$rows];
+            $seeingAll = [...$seeingAll, ...self::search($seeing, $search, ['doctor'])];
         }
-        $seeing = self::search($seeing, $filters['search'] ?? '', ['doctor']);
+
+        $roomRows[] = ['level' => 0, 'department' => '', 'room' => 'All rooms', 'waiting' => $totals($roomRows, 'waiting'),
+            'emergency' => $totals($roomRows, 'emergency'), 'fast_track' => $totals($roomRows, 'fast_track'),
+            'longest' => '', 'doctors' => count($seeingAll) . ' being seen'];
+        $individuals = array_values(array_filter($staffRows, static fn (array $r) => !isset($r['level'])));
+        if ($individuals) {
+            $staffRows[] = self::attendedTotal($individuals, 0, 'All doctors and optometrists');
+        }
 
         return [
             'kpis' => [
-                ['label' => 'Waiting for a doctor now', 'value' => $totalWaiting],
-                ['label' => 'Being seen now', 'value' => count($seeing)],
-                ['label' => 'Patients attended in the period', 'value' => $attended],
-                ['label' => 'Doctors who attended patients', 'value' => count(array_filter($rows, static fn (array $r) => !isset($r['level']) && $r['attended'] > 0))],
+                ...$kpis,
+                ['label' => 'Being seen now', 'value' => count($seeingAll)],
+                ['label' => 'Patients attended in the period', 'value' => $totals($staffRows, 'attended')],
+                ['label' => 'Doctors and optometrists who attended patients', 'value' => count(array_filter($individuals, static fn (array $r) => $r['attended'] > 0))],
             ],
             'summaries' => [
                 ['title' => "Waiting now, by room (today's visits)", 'columns' => [
+                    ['key' => 'department', 'label' => 'Department'],
                     ['key' => 'room', 'label' => 'Room'],
                     ['key' => 'waiting', 'label' => 'Waiting'],
                     ['key' => 'emergency', 'label' => 'Emergency'],
                     ['key' => 'fast_track', 'label' => 'Fast track'],
                     ['key' => 'longest', 'label' => 'Longest wait'],
-                    ['key' => 'doctors', 'label' => 'Doctor seeing a patient from this room'],
+                    ['key' => 'doctors', 'label' => 'Seeing a patient from this room'],
                 ], 'rows' => $roomRows],
                 ['title' => 'Being seen now', 'columns' => [
-                    ['key' => 'doctor', 'label' => 'Doctor'],
+                    ['key' => 'department', 'label' => 'Department'],
+                    ['key' => 'doctor', 'label' => 'Doctor / optometrist'],
                     ['key' => 'patient', 'label' => 'Patient'],
                     ['key' => 'reg_no', 'label' => 'File no.'],
                     ['key' => 'visit_no', 'label' => 'Visit'],
                     ['key' => 'room', 'label' => 'Room'],
                     ['key' => 'since', 'label' => 'Started'],
                     ['key' => 'minutes', 'label' => 'For'],
-                ], 'rows' => array_map(static fn (array $s) => array_diff_key($s, ['doctor_id' => 1]), $seeing)],
+                ], 'rows' => array_map(static fn (array $s) => array_diff_key($s, ['doctor_id' => 1]), $seeingAll)],
             ],
             'columns' => [
-                ['key' => 'doctor', 'label' => 'Doctor'],
+                ['key' => 'department', 'label' => 'Department'],
+                ['key' => 'doctor', 'label' => 'Doctor / optometrist'],
                 ['key' => 'attended', 'label' => 'Patients attended', 'number' => true],
                 ['key' => 'patients', 'label' => 'Different patients', 'number' => true],
                 ['key' => 'consultations', 'label' => 'Consultations', 'number' => true],
@@ -1144,9 +1184,18 @@ final class ReportService
                 ['key' => 'first_done', 'label' => 'First finished'],
                 ['key' => 'last_done', 'label' => 'Last finished'],
             ],
-            'rows' => $rows,
-            'row_count' => count(array_filter($rows, static fn (array $r) => !isset($r['level']))),
+            'rows' => $staffRows,
+            'row_count' => count($individuals),
         ];
+    }
+
+    /** A totals row for the attended table over the given (individual) rows. */
+    private static function attendedTotal(array $rows, int $level, string $name): array
+    {
+        $sum = static fn (string $key) => array_sum(array_column(array_filter($rows, static fn (array $r) => !isset($r['level'])), $key));
+        return ['level' => $level, 'department' => '', 'doctor' => $name, 'attended' => $sum('attended'), 'patients' => $sum('patients'),
+            'consultations' => $sum('consultations'), 'follow_ups' => $sum('follow_ups'), 'emergencies' => $sum('emergencies'),
+            'with_now' => $sum('with_now'), 'drafts' => $sum('drafts'), 'first_done' => '', 'last_done' => ''];
     }
 
     private static function minutes(mixed $minutes): string
