@@ -306,11 +306,16 @@ final class OptometryController extends ClinicalStageController
 
     // ─── Biometry (cataract) ─────────────────────────────────────────────
 
-    /** Field => [min, max, step]; null bounds mark the text fields. */
+    /**
+     * Field => [min, max, step]; null bounds mark the text fields. The clinic asked that any
+     * figure the machine gives be accepted, so the bounds are only what the columns can hold
+     * (DECIMAL(5,2), a_constant DECIMAL(6,2), corneal_thickness SMALLINT UNSIGNED).
+     */
     public const BIOMETRY_FIELDS = [
-        'axial_length' => [15, 40, 0.01], 'steep_k' => [30, 65, 0.01], 'flat_k' => [30, 65, 0.01], 'acd' => [1, 6, 0.01],
-        'corneal_thickness' => [300, 800, 1], 'lens_thickness' => [2, 7, 0.01], 'white_to_white' => [9, 15, 0.01],
-        'a_constant' => [110, 125, 0.01], 'iol_model' => null, 'iol_power' => [-10, 40, 0.01], 'remarks' => null,
+        'axial_length' => [-999.99, 999.99, 0.01], 'steep_k' => [-999.99, 999.99, 0.01], 'flat_k' => [-999.99, 999.99, 0.01],
+        'acd' => [-999.99, 999.99, 0.01], 'corneal_thickness' => [0, 65535, 1], 'lens_thickness' => [-999.99, 999.99, 0.01],
+        'white_to_white' => [-999.99, 999.99, 0.01], 'a_constant' => [-9999.99, 9999.99, 0.01], 'iol_model' => null,
+        'iol_power' => [-999.99, 999.99, 0.01], 'remarks' => null,
     ];
 
     /** Both eyes, every field (null when not measured). */

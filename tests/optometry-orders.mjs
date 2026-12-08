@@ -61,10 +61,13 @@ equal('the Optometrist may book investigations from Optometry', (await get('clin
 await post(`optometry/visits/${visit.id}/claim`);
 await expectError('an investigation needs its reason', () => put(`optometry/visits/${visit.id}`,
   done({ investigations: [{ price_item_id: test.id, eye: 'right', priority: 'routine' }] })), 422);
-await expectError('biometry must be a sensible measurement', () => put(`optometry/visits/${visit.id}`,
-  done({ biometry: { right: { axial_length: '55' } } })), 422);
+await expectError('biometry must fit the record', () => put(`optometry/visits/${visit.id}`,
+  done({ biometry: { right: { axial_length: '1000' } } })), 422);
+const unusual = await put(`optometry/visits/${visit.id}`, done({ biometry: { right: { axial_length: '13.30', iol_power: '70.00' } } }));
+equal('any figure the machine gives is accepted', [unusual.record.biometry.right.axial_length, unusual.record.biometry.right.iol_power], [13.3, 70]);
 
 let ws = await put(`optometry/visits/${visit.id}`, done({
+  row_version: unusual.record.row_version,
   investigations: [{ price_item_id: test.id, eye: 'right', priority: 'urgent', reason: 'Biometry check before cataract surgery' }],
   biometry: { right: rightBio },
 }));
