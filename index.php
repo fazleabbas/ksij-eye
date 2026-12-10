@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('KSI_APP', true);
-const KSI_ASSET_VERSION = '0.30.14';
+const KSI_ASSET_VERSION = '0.30.15';
 
 use App\Core\Auth;
 use App\Core\Http\Response;
@@ -22,7 +22,7 @@ try {
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
-    exit('KSICEC HMS is temporarily unavailable. Please contact the system administrator.');
+    exit('The system is temporarily unavailable. Please contact the system administrator.');
 }
 
 if ($ctx === null || $ctx->mustChangePassword) {

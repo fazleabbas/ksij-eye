@@ -902,7 +902,7 @@ function diagDownloadReport(id) {
   if (!b) return;
   KSI.get(`diagnostics/bookings/${id}`).then(({ booking }) => {
     const lines = [
-      'KSI EYE CENTRE — DIAGNOSTIC REPORT',
+      `${(KSI.boot.brand?.name || '').toUpperCase()} — DIAGNOSTIC REPORT`,
       '==================================',
       '',
       `Booking:            ${booking.booking_no}`,

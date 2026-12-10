@@ -268,11 +268,12 @@ async function csConfirmPayment() {
 
 // ── Receipts ──
 function csReceiptHtml(r) {
+  const brand = KSI.boot.brand || {};
   const row = (label, value, extra = '') => `<div class="receipt-row${extra}"><span>${KSI.esc(label)}</span><span>${value}</span></div>`;
   return `
     <div class="receipt-header">
-      <div class="receipt-clinic">KSI CHARITABLE EYE CENTRE</div>
-      <div class="receipt-sub">Dar es Salaam, Tanzania</div>
+      <div class="receipt-clinic">${KSI.esc((brand.name || '').toUpperCase())}</div>
+      <div class="receipt-sub">${KSI.esc(brand.address || '')}</div>
       <div class="receipt-sub" style="margin-top:6px;font-size:11px">OFFICIAL RECEIPT</div>
     </div>
     ${r.voided ? '<div class="receipt-row" style="justify-content:center;color:#B91C1C;font-weight:700">VOIDED</div>' : ''}
@@ -292,7 +293,7 @@ function csReceiptHtml(r) {
     ${r.txn_ref ? row('Transaction Ref:', `<span style="font-family:monospace;font-size:11px">${KSI.esc(r.txn_ref)}</span>`) : ''}
     <div class="receipt-footer">
       <div>Received by: <strong>${KSI.esc(r.cashier)}</strong></div>
-      <div style="margin-top:4px">Thank you for choosing KSI Charitable Eye Centre</div>
+      <div style="margin-top:4px">Thank you for choosing ${KSI.esc(brand.name || 'us')}</div>
       <div style="margin-top:4px;font-size:9px">This is a computer-generated receipt</div>
       <div style="margin-top:4px;font-size:9px">Powered by Fabonic</div>
     </div>`;

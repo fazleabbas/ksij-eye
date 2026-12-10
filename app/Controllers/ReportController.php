@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Audit;
 use App\Core\Auth;
+use App\Core\Brand;
 use App\Core\Database;
 use App\Core\Format;
 use App\Core\Http\Request;
@@ -60,7 +61,7 @@ final class ReportController
         $report = ReportService::run($type, $this->filters($request), $ctx);
         Audit::log('reports', 'report.exported',
             "Exported the {$report['title']} report for {$report['from']} to {$report['to']}", 'report', $type);
-        $name = sprintf('KSI-%s-%s-to-%s.csv', str_replace(' ', '-', $report['title']), $report['from'], $report['to']);
+        $name = sprintf('%s-%s-%s-to-%s.csv', Brand::filePrefix(), str_replace(' ', '-', $report['title']), $report['from'], $report['to']);
         Response::file("\xEF\xBB\xBF" . ReportService::csv($report), 'text/csv', $name);
     }
 

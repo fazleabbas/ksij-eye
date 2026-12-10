@@ -13,7 +13,12 @@ $roleNames = implode(', ', array_column($ctx->roles, 'name')) ?: 'No role assign
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
     </button>
     <div id="topnav-brand">
-      <img class="brand-logo" src="assets/img/logo.png?v=<?= KSI_ASSET_VERSION ?>" alt="KSI Charitable Eye Centre" width="218" height="36">
+<?php if ($brand['images']): ?>
+      <img class="brand-logo" src="assets/img/logo.png?v=<?= KSI_ASSET_VERSION ?>" alt="<?= $e($brand['name']) ?>" width="218" height="36">
+<?php else: ?>
+      <div class="logo-mark"><?= $e($brand['mark']) ?></div>
+      <div class="brand-text"><span class="brand-name"><?= $e($brand['name']) ?></span><span class="brand-sub">Hospital Management System</span></div>
+<?php endif; ?>
     </div>
   </div>
   <div id="topnav-right">

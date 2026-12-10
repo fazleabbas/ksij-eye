@@ -2,9 +2,11 @@
 defined('KSI_APP') || exit;
 
 use App\Core\Auth;
+use App\Core\Brand;
 
 /** @var App\Core\AuthContext $ctx */
-$boot = Auth::clientPayload($ctx) + ['basePath' => Auth::basePath()];
+$brand = Brand::all();
+$boot = Auth::clientPayload($ctx) + ['basePath' => Auth::basePath(), 'brand' => $brand];
 $v = KSI_ASSET_VERSION;
 $view = static fn (string $name): string => dirname(__DIR__) . '/' . $name . '.php';
 ?><!DOCTYPE html>
@@ -13,9 +15,11 @@ $view = static fn (string $name): string => dirname(__DIR__) . '/' . $name . '.p
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>KSICEC HMS — Hospital Management System</title>
+<title><?= htmlspecialchars((string) $brand['short'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?> — Hospital Management System</title>
+<?php if ($brand['images']): ?>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=<?= $v ?>">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=<?= $v ?>">
+<?php endif; ?>
 <link rel="stylesheet" href="assets/css/app.css?v=<?= $v ?>">
 <link rel="stylesheet" href="assets/css/responsive.css?v=<?= $v ?>">
 <link rel="stylesheet" href="assets/css/app-ext.css?v=<?= $v ?>">

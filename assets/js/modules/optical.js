@@ -264,7 +264,7 @@ function optPrintWindow(title, content) {
     .brand div:last-child { text-align: right; color: #666; font-size: 11px; }
     .foot { margin-top: 26px; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 8px; }
   </style></head><body>
-    <div class="brand"><div><strong style="font-size:17px">KSI Eye Centre</strong><br>Dar es Salaam, Tanzania</div>
+    <div class="brand"><div><strong style="font-size:17px">${KSI.esc(KSI.boot.brand?.name || '')}</strong><br>${KSI.esc(KSI.boot.brand?.address || '')}</div>
     <div>Printed ${new Date().toLocaleString()}</div></div>
     ${content}
     <div class="foot">Powered by Fabonic</div>
