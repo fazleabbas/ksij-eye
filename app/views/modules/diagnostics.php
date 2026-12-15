@@ -104,6 +104,7 @@
           </div>
 
           <div class="card" id="diag-report-panel"></div>
+          <div class="card cl-box hidden" id="diag-report-history"></div>
         </div>
       </div>
     </div>

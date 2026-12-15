@@ -29,6 +29,13 @@ final class Format
         return $dt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
+    /** DB UTC DATETIME → the calendar date it fell on at the hospital (Y-m-d). */
+    public static function localDate(?string $value): ?string
+    {
+        $iso = self::utc($value);
+        return $iso === null ? null : (new \DateTimeImmutable($iso))->setTimezone(new \DateTimeZone(self::LOCAL_TZ))->format('Y-m-d');
+    }
+
     /** Today's calendar date in the hospital's time zone (Y-m-d). */
     public static function localToday(int $offsetDays = 0): string
     {

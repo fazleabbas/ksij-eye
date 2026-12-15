@@ -24,7 +24,7 @@
             <div class="clinical-card">
               <div class="form-group" style="margin:0">
                 <label class="form-label">History</label>
-                <textarea class="clinical-textarea" rows="4" maxlength="5000" data-field="clinical_history" placeholder="Presenting complaint, history of the complaint, past eye, medical and drug history…"></textarea>
+                <textarea class="clinical-textarea" rows="4" maxlength="5000" data-field="clinical_history" oninput="OPH_FORM.historyNow()" placeholder="Presenting complaint, history of the complaint, past eye, medical and drug history…"></textarea>
               </div>
             </div>
 
@@ -142,12 +142,14 @@
             <div class="ophtho-right-tabs" id="oph-right-tabs">
               <div class="ophtho-right-tab active" data-tab="visits" onclick="OPH_FORM.historyTab('visits')">History</div>
               <div class="ophtho-right-tab" data-tab="orders" onclick="OPH_FORM.historyTab('orders')">Orders</div>
+              <div class="ophtho-right-tab" data-tab="medicines" onclick="OPH_FORM.historyTab('medicines')">Medicines</div>
               <div class="ophtho-right-tab" data-tab="files" onclick="OPH_FORM.historyTab('files')">Scanned</div>
             </div>
             <button type="button" class="ophtho-right-toggle" onclick="clToggleSidePanel('oph-layout', 'right-collapsed')" title="Show or hide history">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
+          <div class="cl-hist-now" id="oph-hist-now" style="display:none"></div>
           <div class="ophtho-right-body" id="oph-hist-body"><div class="cl-queue-empty">Select a patient to see their history.</div></div>
         </div>
 

@@ -121,6 +121,7 @@
             <div id="th-preop-queue" class="th-queue"></div>
           </div>
           <div class="card" id="th-preop-panel"></div>
+          <div class="card cl-box hidden" id="th-preop-history"></div>
         </div>
       </div>
     </div>
@@ -157,6 +158,7 @@
             <div id="th-op-queue" class="th-queue"></div>
           </div>
           <div class="card" id="th-op-panel"></div>
+          <div class="card cl-box hidden" id="th-op-history"></div>
         </div>
       </div>
     </div>
@@ -225,6 +227,7 @@
             <div class="th-postop-visits" id="th-postop-visits"></div>
           </div>
           <div class="pop-detail-right"><div class="pop-form-wrap" id="th-postop-panel"></div></div>
+          <div class="cl-box hidden" id="th-postop-history"></div>
         </div>
       </div>
     </div>

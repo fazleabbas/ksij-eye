@@ -180,6 +180,7 @@ async function thOpenBooking(bookingId = null, recommendationId = null) {
   TH.patient = null;
   TH.procedures = [];
   TH.recommendationId = null;
+  clHistoryBoxHide('th-booking-history');
 
   admFillSelect('th-surgery', 'No surgery — procedures only', TH.options.surgeries.map(s => [s.id, `${s.name} — ${thMoney(s.unit_price)}`]));
   admFillSelect('th-surgeon', 'Choose the surgeon', TH.options.surgeons.map(s => [s.id, s.name]));
@@ -199,6 +200,7 @@ async function thOpenBooking(bookingId = null, recommendationId = null) {
     document.getElementById('th-booking-save').textContent = 'Save changes';
     document.getElementById('th-patient-row').style.display = 'none';
     document.getElementById('th-patient-card').innerHTML = uiPatientCard(booking.patient);
+    clHistoryBox('th-booking-history', booking.patient.id, true);
     document.getElementById('th-surgery').value = booking.surgery?.id || '';
     document.getElementById('th-surgeon').value = booking.surgeon.id;
     document.getElementById('th-room').value = booking.theatre_room_id || '';
@@ -243,6 +245,7 @@ function thApplyRecommendation(recommendationId) {
   TH.recommendationId = reco.id;
   TH.visitId = reco.visit_id;
   document.getElementById('th-patient-card').innerHTML = uiPatientCard(reco.patient);
+  clHistoryBox('th-booking-history', reco.patient.id, true);
   document.getElementById('th-patient-search').value = reco.patient.full_name;
   // The doctor recommends surgery and procedures on separate cards; a procedure books as a procedure line.
   if ((TH.options?.procedures || []).some(p => p.id === reco.surgery.id)) {
@@ -261,6 +264,7 @@ function thSetupPatientPicker() {
     TH.recommendationId = null;
     TH.visitId = null;
     document.getElementById('th-patient-card').innerHTML = uiPatientCard(patient);
+    clHistoryBox('th-booking-history', patient.id, true);
     document.getElementById('th-patient-search').value = patient.full_name;
     thDayCount();
     thAutoBiometry();
@@ -559,6 +563,7 @@ function thStageChanged(prefix) {
   TH.current = null;
   const panel = document.getElementById(prefix === 'th-preop' ? 'th-preop-panel' : 'th-op-panel');
   panel.innerHTML = thEmptyPanel('Choose a patient from the list.');
+  clHistoryBoxHide(prefix === 'th-preop' ? 'th-preop-history' : 'th-op-history');
   if (prefix === 'th-preop') thLoadPreop(); else thLoadOperations();
 }
 
@@ -585,6 +590,7 @@ function thEmptyPanel(message) {
 async function thSelectPreop(id) {
   const { booking } = await KSI.get(`theatre/bookings/${id}`);
   TH.current = booking;
+  clHistoryBox('th-preop-history', booking.patient.id, true);
   thRenderQueue('th-preop-queue', 'th-preop-count', TH.preop, thSelectPreop, b => uiBadge('theatreStatus', b.status));
   thRenderPreopPanel();
 }
@@ -593,6 +599,7 @@ function thRenderPreopPanel() {
   const panel = document.getElementById('th-preop-panel');
   if (!panel) return;
   const b = TH.current;
+  clHistoryBox('th-preop-history', b.patient.id);
   const p = b.preop || {};
   // Once the patient is in theatre the assessment is closed (an addendum can still be added).
   const locked = (p.status === 'cleared' && !p.correctable_until) || !['booked', 'cleared'].includes(b.status);
@@ -769,6 +776,7 @@ async function thSelectOperation(id) {
   const { booking } = await KSI.get(`theatre/bookings/${id}`);
   TH.current = booking;
   TH.meds = (booking.operation?.prescription_no) ? [] : TH.meds;
+  clHistoryBox('th-op-history', booking.patient.id, true);
   thRenderQueue('th-op-queue', 'th-op-count', TH.operations, thSelectOperation, b => uiBadge('theatreStatus', b.status));
   thRenderOperationPanel();
 }
@@ -777,6 +785,7 @@ function thRenderOperationPanel() {
   const panel = document.getElementById('th-op-panel');
   if (!panel) return;
   const b = TH.current;
+  clHistoryBox('th-op-history', b.patient.id);
   const o = b.operation || {};
   const locked = o.status === 'completed' && !o.correctable_until;
   const teamRole = role => (o.team || []).find(t => t.role === role)?.user_id || '';
@@ -1092,6 +1101,7 @@ async function thSelectPostop(id) {
   // A patient goes home after surgery, so a case with no reviews waits for
   // "New Post-Op Visit"; otherwise the latest review opens.
   TH.postopVisit = visits.length ? visits[visits.length - 1] : null;
+  clHistoryBox('th-postop-history', booking.patient.id, true);
   TH.postopFormOpen = visits.length > 0;
   document.getElementById('module-theatre-postop').classList.add('th-postop-detail-mode');
   document.getElementById('th-postop-list-view').classList.add('hidden');

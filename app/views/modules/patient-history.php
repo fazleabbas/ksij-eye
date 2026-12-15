@@ -25,6 +25,7 @@
           <div class="ophtho-right-tabs" id="ph-tabs">
             <div class="ophtho-right-tab active" data-tab="visits" onclick="histTab('visits')">History</div>
             <div class="ophtho-right-tab" data-tab="orders" onclick="histTab('orders')">Orders</div>
+            <div class="ophtho-right-tab" data-tab="medicines" onclick="histTab('medicines')">Medicines</div>
             <div class="ophtho-right-tab" data-tab="files" onclick="histTab('files')">Scanned</div>
           </div>
           <div class="ophtho-right-body" id="ph-body"></div>

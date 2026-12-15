@@ -89,6 +89,13 @@ const OPH_FORM = {
           Tick Optometry again if the patient should go back there.</div></div>` : '';
     document.getElementById('oph-upstream').innerHTML = reopened + clTriageReadout(ws.upstream.triage) + clOptometryReadout(ws.upstream.optometry, 'Optometry referral');
     this.summary();
+    this.optometryHistory = ws.upstream.optometry?.va_remarks || '';
+    this.historyNow();
+  },
+
+  /** The history being typed shows in the side panel straight away. */
+  historyNow() {
+    clNowCard('oph-hist-now', [['Doctor', this.form().querySelector('[data-field="clinical_history"]').value], ['Optometry', this.optometryHistory]]);
   },
 
   /** Where the patient was referred to is only asked once the box is ticked. */
@@ -123,7 +130,7 @@ const OPH_FORM = {
         ${findings}
         <div class="finding-other form-group">
           <span style="font-size:11px;color:var(--text-3);white-space:nowrap">Other:</span>
-          <input type="text" maxlength="200" placeholder="Additional finding…" data-field="section_notes.${section.code}">
+          <input type="text" maxlength="200" placeholder="Additional finding…" data-field="section_notes.${section.code}" oninput="OPH_FORM.summary()">
         </div>
       </div>
     </div>`;
@@ -188,8 +195,14 @@ const OPH_FORM = {
           <div class="summary-finding-tags">${[...labels].map(l => `<span class="summary-finding-tag abnormal">${KSI.esc(l)}</span>`).join('')}</div>`).join('')
         : '<div class="text-xs text-muted">No abnormal findings ticked.</div>'}
     </div>`;
+    // What was typed under a section; it is not tied to one eye.
+    const typed = CL_OPTIONS.data.exam_sections
+      .map(s => [s.label, this.form().querySelector(`[data-field="section_notes.${s.code}"]`)?.value.trim()]).filter(([, note]) => note);
     document.getElementById('oph-summary').innerHTML = `<div class="vitals-card-title">Abnormal Findings</div>
-      <div class="clinical-grid">${column('right', 'Right Eye (OD)')}${column('left', 'Left Eye (OS)')}</div>`;
+      <div class="clinical-grid">${column('right', 'Right Eye (OD)')}${column('left', 'Left Eye (OS)')}</div>
+      ${typed.length ? `<div id="oph-summary-typed" style="margin-top:10px"><div class="summary-eye-header"><span class="summary-eye-badge">Additional findings</span></div>
+        ${typed.map(([section, note]) => `<div class="summary-section-name">${KSI.esc(section)}</div>
+          <div class="summary-finding-tags"><span class="summary-finding-tag abnormal">${KSI.esc(note)}</span></div>`).join('')}</div>` : ''}`;
   },
 
   // ── Investigations & surgery ──
@@ -304,6 +317,7 @@ const OPH_FORM = {
     this.visitId = null;
     this.history = null;
     document.getElementById('oph-postop').innerHTML = '';
+    clNowCard('oph-hist-now', []);
     document.getElementById('oph-hist-body').innerHTML = '<div class="cl-queue-empty">Select a patient to see their history.</div>';
   },
 
@@ -357,7 +371,8 @@ const OPH_FORM = {
       this.history = data;
     }
     if (!this.history || this.tabName !== tab) return;
-    body.innerHTML = tab === 'orders' ? clOrdersHtml(this.history) : clHistoryHtml(this.history);
+    body.innerHTML = tab === 'orders' ? clOrdersHtml(this.history) : tab === 'medicines' ? clMedicinesHtml(this.history)
+      : clTreatmentsHtml(this.history) + clHistoryHtml(this.history);
   },
 };
 

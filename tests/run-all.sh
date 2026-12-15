@@ -82,6 +82,8 @@ run "client requests dec"     node client-requests-dec.mjs
 run "client requests dec browser" node client-requests-dec-browser.mjs
 run "client requests billing" node client-requests-billing.mjs
 run "client requests billing browser" node client-requests-billing-browser.mjs
+run "client requests history" node client-requests-history.mjs
+run "client requests history browser" node client-requests-history-browser.mjs
 run "backups"                 node backup.mjs
 run "all screens"         node smoke-modules.mjs
 

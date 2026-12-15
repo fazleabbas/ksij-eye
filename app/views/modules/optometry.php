@@ -40,7 +40,7 @@
               </div>
               <div class="form-group" style="margin:12px 0 0">
                 <label class="form-label">History</label>
-                <textarea class="clinical-textarea" rows="2" maxlength="500" data-field="va_remarks" placeholder="e.g. blurred vision for 3 months, pinhole improves"></textarea>
+                <textarea class="clinical-textarea" rows="2" maxlength="500" data-field="va_remarks" oninput="OPTO_FORM.historyNow()" placeholder="e.g. blurred vision for 3 months, pinhole improves"></textarea>
               </div>
             </div>
 
@@ -169,8 +169,10 @@
             <div class="hist-header"><span class="hist-title">Patient History</span></div>
             <div class="hist-tabs" id="op-hist-tabs">
               <div class="hist-tab active" data-tab="visits" onclick="OPTO_FORM.historyTab('visits')">Earlier visits</div>
+              <div class="hist-tab" data-tab="medicines" onclick="OPTO_FORM.historyTab('medicines')">Medicines</div>
               <div class="hist-tab" data-tab="files" onclick="OPTO_FORM.historyTab('files')">Scanned records</div>
             </div>
+            <div class="cl-hist-now" id="op-hist-now" style="display:none"></div>
             <div class="hist-body" id="op-hist-body"><div class="cl-queue-empty">Select a patient to see their history.</div></div>
           </div>
         </div>

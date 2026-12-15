@@ -20,6 +20,7 @@
         <div id="th-patient-results" style="display:none;margin-top:6px"></div>
       </div>
       <div id="th-patient-card"></div>
+      <div class="cl-box cl-box-inline hidden" id="th-booking-history"></div>
 
       <div class="form-grid" style="margin-top:12px">
         <div class="form-group" data-field="surgery_item_id">

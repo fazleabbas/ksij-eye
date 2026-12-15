@@ -331,3 +331,37 @@ td .visit-id { white-space: nowrap; }
 /* Lens powers on prescriptions: the + or − must never be missed. */
 .lens-power { font-weight: 700; white-space: nowrap; }
 .rx-table td.lens-power { font-size: 15px; }
+
+/* ─── Patient history beside theatre pages and Diagnosis Report ─────────── */
+.cl-hist-now { padding: 10px 12px 0; max-height: 30%; overflow-y: auto; flex-shrink: 0; }
+.cl-hist-now .triage-readout { margin-bottom: 0; }
+.ophtho-layout.right-collapsed .cl-hist-now { display: none; }
+.cl-box { min-width: 0; }
+.cl-box.card { padding: 0; align-self: start; overflow: hidden; }
+.cl-box-body { padding: 10px 12px; overflow-y: auto; max-height: calc(100vh - 250px); }
+.cl-box-inline { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 10px; }
+.cl-box-inline .cl-box-body { max-height: 260px; }
+.clinical-grid.with-history { grid-template-columns: minmax(210px, .7fr) minmax(0, 1.7fr) minmax(280px, 1fr); }
+.with-history .form-grid > *, .with-history .form-input { min-width: 0; }
+.pop-detail-layout.with-history { grid-template-columns: 260px minmax(0, 1fr) 320px; }
+.pop-detail-layout > .cl-box { border-left: 1px solid var(--border); background: var(--white); display: flex; flex-direction: column; min-height: 0; }
+.pop-detail-layout > .cl-box.hidden { display: none; }
+.pop-detail-layout > .cl-box .cl-box-body { flex: 1; max-height: none; min-height: 0; }
+.cl-treat { border-top: 1px solid var(--border); padding: 6px 0; }
+.cl-treat summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 12px; }
+.cl-treat-name { font-weight: 700; color: var(--text-1); flex: 1 1 100%; }
+.cl-treat-count { color: var(--teal); }
+.cl-treat-row { font-size: 11px; color: var(--text-2); padding: 6px 0; border-top: 1px dashed var(--border); line-height: 1.5; }
+.cl-treat-warn { color: var(--red); font-weight: 600; }
+.cl-vital-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.cl-vital-facts em { font-style: normal; color: var(--text-3); }
+@media (max-width: 1200px) {
+  .clinical-grid.with-history { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+  .clinical-grid.with-history > .cl-box { grid-column: 1 / -1; }
+  .pop-detail-layout.with-history { grid-template-columns: 220px minmax(0, 1fr) 260px; }
+}
+@media (max-width: 768px) {
+  .clinical-grid.with-history, .pop-detail-layout.with-history { grid-template-columns: minmax(0, 1fr); }
+  .pop-detail-layout > .cl-box { border-left: none; border-top: 1px solid var(--border); }
+  .cl-hist-now { max-height: none; }
+}

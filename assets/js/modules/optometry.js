@@ -68,6 +68,13 @@ const OPTO_FORM = {
     this.invSubmitted = investigations.filter(x => x.status !== 'draft');
     document.getElementById('op-inv-card').style.display = CL_OPTIONS.data.can.request_optometry_investigations || investigations.length ? '' : 'none';
     this.renderInvestigations();
+    this.doctorHistory = fromDoctor?.clinical_history || '';
+    this.historyNow();
+  },
+
+  /** The history being typed shows in the side panel straight away. */
+  historyNow() {
+    clNowCard('op-hist-now', [['Optometry', this.form().querySelector('[data-field="va_remarks"]').value], ['Doctor', this.doctorHistory]]);
   },
 
   // ── Investigations (booked at Diagnostics on completion, like the doctor's) ──
@@ -245,6 +252,7 @@ const OPTO_FORM = {
     this.patientId = null;
     this.visitId = null;
     this.history = null;
+    clNowCard('op-hist-now', []);
     document.getElementById('op-hist-body').innerHTML = '<div class="cl-queue-empty">Select a patient to see their history.</div>';
   },
 
@@ -265,7 +273,8 @@ const OPTO_FORM = {
       if (this.patientId !== patientId) return;
       this.history = data;
     }
-    if (this.history && this.tabName === 'visits') body.innerHTML = clHistoryHtml(this.history);
+    if (!this.history || this.tabName !== tab) return;
+    body.innerHTML = tab === 'medicines' ? clMedicinesHtml(this.history) : clTreatmentsHtml(this.history) + clHistoryHtml(this.history);
   },
 };
 

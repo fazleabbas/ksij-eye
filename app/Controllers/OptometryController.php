@@ -259,10 +259,11 @@ final class OptometryController extends ClinicalStageController
         return $record;
     }
 
-    public static function completedSummary(int $visitId): ?array
+    /** $reopened: also a record completed earlier and open again to continue (a test result came back, say). */
+    public static function completedSummary(int $visitId, bool $reopened = false): ?array
     {
         $record = self::loadRecord($visitId);
-        if ($record === null || $record['status'] !== 'completed') {
+        if ($record === null || ($record['status'] !== 'completed' && !($reopened && $record['reopened_at'] !== null))) {
             return null;
         }
         unset($record['_row']);

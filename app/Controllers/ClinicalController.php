@@ -101,7 +101,11 @@ final class ClinicalController
     /** Completed clinical records of earlier visits, plus orders, for the history panel. */
     public function history(Request $request, array $params): array
     {
-        $ctx = Auth::requireAny('triage.view', 'optometry.view', 'ophthalmology.view');
+        // Beside the clinical forms, the theatre pages and Diagnosis Report.
+        $ctx = Auth::requireAny(
+            'triage.view', 'optometry.view', 'ophthalmology.view',
+            'theatre.booking.manage', 'theatre.preop.view', 'theatre.intraop.view', 'theatre.postop.view', 'diagnostics.report.view'
+        );
         $patientId = (int) $params['id'];
         if (!Database::value('SELECT 1 FROM patients WHERE id = :id', ['id' => $patientId])) {
             throw HttpException::notFound('Patient not found.');
@@ -114,8 +118,8 @@ final class ClinicalController
                FROM visits v
               WHERE v.patient_id = :p AND v.id <> :except
                 AND (EXISTS (SELECT 1 FROM triage_assessments t WHERE t.visit_id = v.id AND t.status = 'completed')
-                  OR EXISTS (SELECT 1 FROM optometry_assessments o WHERE o.visit_id = v.id AND o.status = 'completed')
-                  OR EXISTS (SELECT 1 FROM ophthalmology_consultations c WHERE c.visit_id = v.id AND c.status = 'completed')
+                  OR EXISTS (SELECT 1 FROM optometry_assessments o WHERE o.visit_id = v.id AND (o.status = 'completed' OR o.reopened_at IS NOT NULL))
+                  OR EXISTS (SELECT 1 FROM ophthalmology_consultations c WHERE c.visit_id = v.id AND (c.status = 'completed' OR c.reopened_at IS NOT NULL))
                   OR EXISTS (SELECT 1 FROM diagnostic_bookings d WHERE d.visit_id = v.id AND d.status = 'completed'))
               ORDER BY v.visit_date DESC, v.id DESC LIMIT $limit",
             ['p' => $patientId, 'except' => $exceptVisit]
@@ -128,13 +132,16 @@ final class ClinicalController
                 'id' => (int) $v['id'], 'visit_no' => $v['visit_no'], 'visit_date' => $v['visit_date'], 'visit_type' => $v['visit_type'],
                 'sub_type' => $v['sub_type'], 'status' => $v['status'],
                 'triage' => TriageController::completedSummary((int) $v['id']),
-                'optometry' => OptometryController::completedSummary((int) $v['id']),
-                'ophthalmology' => OphthalmologyController::completedSummary((int) $v['id']),
+                'optometry' => OptometryController::completedSummary((int) $v['id'], true),
+                'ophthalmology' => OphthalmologyController::completedSummary((int) $v['id'], true),
             ], $visits),
             'investigations' => ClinicalOrders::patientInvestigations($patientId),
             'surgery' => ClinicalOrders::patientSurgery($patientId),
             // The rest of the record. Results are opened one at a time; theatre notes only for doctors.
             'can_view_results' => $canSee = $ctx->can(PatientRecordService::PERMISSION),
+            'treatments' => PatientRecordService::treatments($patientId, $canSee),
+            'vitals' => PatientRecordService::vitals($patientId),
+            'prescriptions' => PatientRecordService::prescriptions($patientId),
             'diagnostics' => PatientRecordService::diagnostics($patientId),
             'theatre' => PatientRecordService::theatre($patientId, $canSee),
             'medicines' => PatientRecordService::medicines($patientId),

@@ -294,13 +294,21 @@ final class OphthalmologyController extends ClinicalStageController
         ) > 0;
     }
 
-    public static function completedSummary(int $visitId): ?array
+    /** $reopened: also a record completed earlier and open again to continue (a test result came back, say). */
+    public static function completedSummary(int $visitId, bool $reopened = false): ?array
     {
         $record = self::loadRecord($visitId);
-        if ($record === null || $record['status'] !== 'completed') {
+        if ($record === null || ($record['status'] !== 'completed' && !($reopened && $record['reopened_at'] !== null))) {
             return null;
         }
         unset($record['_row'], $record['diagrams']);
+        // What the doctor typed under a section, in the order of the form, by the section's name.
+        $record['additional_findings'] = [];
+        foreach (ClinicalCatalog::EXAM_SECTIONS as $code => $label) {
+            if (($record['section_notes']->$code ?? '') !== '') {
+                $record['additional_findings'][] = ['section' => $label, 'note' => $record['section_notes']->$code];
+            }
+        }
         return $record;
     }
 

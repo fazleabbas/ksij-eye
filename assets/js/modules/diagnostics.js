@@ -530,6 +530,7 @@ async function diagSelectCase(id) {
   const { booking } = await KSI.get(`diagnostics/bookings/${id}`);
   DIAG.selected = booking;
   DIAG.meds = [];
+  clHistoryBox('diag-report-history', booking.patient.id, true);
   diagRenderQueue();
   diagRenderReportPanel();
 }
@@ -545,6 +546,8 @@ function diagRenderReportPanel() {
   const panel = document.getElementById('diag-report-panel');
   if (!panel) return;
   const b = DIAG.selected;
+  if (b) clHistoryBox('diag-report-history', b.patient.id);
+  else clHistoryBoxHide('diag-report-history');
   if (!b) {
     panel.innerHTML = `<div class="cl-queue-empty">
       <div style="font-size:13px;font-weight:600">Select a test to write its report</div>

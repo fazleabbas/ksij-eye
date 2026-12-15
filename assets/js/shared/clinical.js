@@ -593,7 +593,7 @@ function clDxText(diagnoses, notes = {}) {
 function clRxText(rx) {
   if (!rx?.items?.length) return '';
   return `<div class="hist-field"><div class="hist-field-lbl">Prescription ${KSI.esc(rx.prescription_no || '')}</div><div class="hist-field-val">${rx.items.map(i =>
-    `<div><strong>${KSI.esc(i.name)}</strong>${i.outside ? ' <em>(buy outside)</em>' : ''} — ${KSI.esc([i.dose, i.frequency, i.duration].filter(Boolean).join(' · '))}${i.instructions ? ` (${KSI.esc(i.instructions)})` : ''} × ${i.quantity}</div>`).join('')}</div></div>`;
+    `<div><strong>${KSI.esc(i.name)}</strong>${i.outside ? ' <em>(buy outside)</em>' : ''} — ${KSI.esc([i.dose, i.frequency, i.duration && clDuration(i.duration)].filter(Boolean).join(' · '))}${i.instructions ? ` (${KSI.esc(i.instructions)})` : ''} × ${i.quantity}</div>`).join('')}${rx.pharmacy_instructions ? `<div>Instructions to the pharmacy: ${KSI.esc(rx.pharmacy_instructions)}</div>` : ''}</div></div>`;
 }
 
 /** Cataract biometry per eye, as one line each. */
@@ -607,17 +607,24 @@ function clBiometryText(biometry) {
   return `<div class="hist-field"><div class="hist-field-lbl">Biometry</div><div class="hist-field-val">${eyes.map(([label, text]) => `${label}: ${KSI.esc(text)}`).join('<br>')}</div></div>`;
 }
 
+/** A record that was completed and is open again: what it says may still change. */
+function clReopenedNote(record) {
+  return record.status === 'draft' && record.reopened_at
+    ? `<div class="cl-treat-warn" style="font-size:11px;margin-bottom:6px">Opened again ${KSI.fmtDateTime(record.reopened_at)} — not finished, may still change</div>` : '';
+}
+
 function clOptometryReadout(o, title = 'Optometry') {
   if (!o) return '';
   const field = (label, value) => (value ? `<div class="hist-field"><div class="hist-field-lbl">${label}</div><div class="hist-field-val">${KSI.esc(value)}</div></div>` : '');
   return `<div class="triage-readout">
-    <div class="triage-readout-title">${KSI.esc(title)} — ${KSI.esc(o.completed_by || '')} · ${KSI.fmtDateTime(o.completed_at)}</div>
+    <div class="triage-readout-title">${KSI.esc(title)} — ${KSI.esc(o.completed_by || '')} · ${KSI.fmtDateTime(o.completed_at)}</div>${clReopenedNote(o)}
     <div class="triage-readout-grid" style="margin-bottom:8px">
       <div class="tro-item"><div class="tro-label">VA R / L</div><div class="tro-value">${KSI.esc(clEyePair(o.va_right, o.va_left))}</div></div>
       ${o.paed_va_right || o.paed_va_left ? `<div class="tro-item"><div class="tro-label">Paediatric VA R / L</div><div class="tro-value">${KSI.esc(clEyePair(o.paed_va_right, o.paed_va_left))}</div></div>` : ''}
       <div class="tro-item"><div class="tro-label">IOP R / L</div><div class="tro-value">${KSI.esc(clEyePair(o.iop_right, o.iop_left, ' mmHg'))}</div></div>
       <div class="tro-item"><div class="tro-label">Lenses</div><div class="tro-value normal">${KSI.esc(clLensText(o))}</div></div>
     </div>
+    ${field('History', o.va_remarks)}
     ${clRefractionTable(o.refractions, o.extra_rx, o.final_label)}
     ${clDxText(o.diagnoses)}
     ${clBiometryText(o.biometry)}
@@ -633,10 +640,11 @@ function clOphthalmologyReadout(c) {
     (f.eye === 'both' ? ['right', 'left'] : [f.eye]).forEach(eye => abnormal[eye].push(f.label));
   });
   return `<div class="triage-readout">
-    <div class="triage-readout-title">Ophthalmology — ${KSI.esc(c.completed_by || '')} · ${KSI.fmtDateTime(c.completed_at)}</div>
+    <div class="triage-readout-title">Ophthalmology — ${KSI.esc(c.completed_by || '')} · ${KSI.fmtDateTime(c.completed_at)}</div>${clReopenedNote(c)}
     ${c.clinical_history ? `<div class="hist-field"><div class="hist-field-lbl">Clinical history</div><div class="hist-field-val">${KSI.esc(c.clinical_history)}</div></div>` : ''}
     ${clDxText(c.diagnoses, { provisional: c.provisional_dx_notes, final: c.final_dx_notes })}
     ${abnormal.right.length || abnormal.left.length ? `<div class="hist-field"><div class="hist-field-lbl">Abnormal findings</div><div class="hist-field-val">Right: ${KSI.esc(abnormal.right.join(', ') || '—')}<br>Left: ${KSI.esc(abnormal.left.join(', ') || '—')}</div></div>` : ''}
+    ${c.additional_findings?.length ? `<div class="hist-field"><div class="hist-field-lbl">Additional findings</div><div class="hist-field-val">${c.additional_findings.map(f => `${KSI.esc(f.section)}: ${KSI.esc(f.note)}`).join('<br>')}</div></div>` : ''}
     ${c.clinical_notes ? `<div class="hist-field"><div class="hist-field-lbl">Clinical notes</div><div class="hist-field-val">${KSI.esc(c.clinical_notes)}</div></div>` : ''}
     ${clRxText(c.prescription)}
     ${c.refer_optometry ? '<div class="hist-field"><div class="hist-field-lbl">Referral</div><div class="hist-field-val">Referred to Optometry for spectacles</div></div>' : ''}
@@ -696,11 +704,151 @@ function clHistoryHtml(data) {
     </div>`).join('');
 }
 
+// ── Treatments, vital signs and medicines over time ──
+
+/** Previous treatments: how many each eye has had (injections, operations, lasers), with every date. */
+function clTreatmentsHtml(data) {
+  const list = data?.treatments || [];
+  if (!list.length) return '<div class="triage-readout cl-treatments"><div class="triage-readout-title">Previous treatments</div><div class="text-xs text-muted">No operation, injection or laser recorded in this system.</div></div>';
+  const entry = e => `<div class="cl-treat-row">
+      <div><strong>${KSI.fmtDate(e.done_at)}</strong> · ${KSI.esc(uiLabel('eye', e.eye))}${e.quantity > 1 ? ` · × ${e.quantity}` : ''} · ${KSI.esc(e.by)}</div>
+      <div class="text-xs text-muted">${KSI.esc([e.booking_no, e.detail].filter(Boolean).join(' · '))}</div>
+      ${e.as_planned ? '' : `<div class="cl-treat-warn">Not done as planned${e.actual_procedure ? `: ${KSI.esc(e.actual_procedure)}` : ''}</div>`}
+      ${e.complications && !/^(none|nil|no)\.?$/i.test(e.complications.trim()) ? `<div class="cl-treat-warn">Complications: ${KSI.esc(e.complications)}</div>` : ''}
+    </div>`;
+  return `<div class="triage-readout cl-treatments"><div class="triage-readout-title">Previous treatments</div>
+    ${list.map(t => `<details class="cl-treat">
+      <summary><span class="cl-treat-name">${KSI.esc(t.name)}</span>
+        <span class="cl-treat-count">Right <strong>${t.right}</strong> · Left <strong>${t.left}</strong></span>
+        <span class="text-xs text-muted">last ${KSI.fmtDate(t.last_at)}</span></summary>
+      ${t.entries.map(entry).join('')}
+    </details>`).join('')}</div>`;
+}
+
+const CL_VITAL_SOURCES = { triage: 'Triage', preop: 'Pre-op', postop: 'Post-op review' };
+
+function clVitalsHtml(data) {
+  const rows = data?.vitals || [];
+  const title = '<div class="triage-readout-title">Vital signs</div>';
+  if (!rows.length) return `<div class="triage-readout cl-vitals">${title}<div class="text-xs text-muted">No vital signs recorded yet.</div></div>`;
+  return `<div class="triage-readout cl-vitals">${title}${rows.map(v => {
+    const facts = [
+      v.bp_systolic && ['BP', `${v.bp_systolic}/${v.bp_diastolic ?? '—'}`],
+      v.blood_sugar != null && ['Sugar', `${v.blood_sugar} mmol/L${v.blood_sugar_type ? ` (${v.blood_sugar_type})` : ''}`],
+      v.weight_kg != null && ['Weight', `${v.weight_kg} kg`],
+      (v.va_right || v.va_left) && ['VA R / L', clEyePair(v.va_right, v.va_left)],
+      (v.va_aided_right || v.va_aided_left) && ['Aided VA R / L', clEyePair(v.va_aided_right, v.va_aided_left)],
+      (v.iop_right != null || v.iop_left != null) && ['IOP R / L', clEyePair(v.iop_right, v.iop_left, ' mmHg')],
+      v.pain_score != null && ['Pain', `${v.pain_score}/10`],
+    ].filter(Boolean);
+    return `<div class="cl-treat-row">
+      <div><strong>${uiDate(v.date)}</strong> · ${KSI.esc(CL_VITAL_SOURCES[v.source] || v.source)} <span class="text-xs text-muted">${KSI.esc([v.reference, v.by].filter(Boolean).join(' · '))}</span></div>
+      <div class="cl-vital-facts">${facts.map(([label, value]) => `<span><em>${label}</em> ${KSI.esc(value)}</span>`).join('') || '<span class="text-xs text-muted">No measurements</span>'}</div>
+      ${v.remarks ? `<div class="text-xs text-muted">${KSI.esc(v.remarks)}</div>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+const CL_RX_SOURCES = { optometry: 'Optometry', ophthalmology: 'Ophthalmology', theatre_operation: 'Theatre', theatre_postop: 'Post-op', diagnostic: 'Diagnostics' };
+
+/** Every prescription with dose, how often, for how long and the instructions, then what was handed over. */
+function clMedicinesHtml(data) {
+  const prescriptions = data?.prescriptions || [];
+  const medicines = data?.medicines || [];
+  if (!prescriptions.length && !medicines.length) return '<div class="cl-queue-empty">No medicine prescribed yet.</div>';
+  const given = medicines.length ? `<div class="hist-field-lbl" style="margin:12px 0 6px">Medicines handed over</div>${clDispensedCards(medicines)}` : '';
+  return `${prescriptions.length ? '<div class="hist-field-lbl" style="margin:4px 0 6px">Prescribed</div>' : ''}${prescriptions.map(rx => `<div class="inv-result-card">
+      <div class="inv-result-header" style="cursor:default"><div>
+        <div style="font-size:11px;font-weight:700">${KSI.fmtDate(rx.issued_at)} · ${KSI.esc(rx.issued_by || '—')}</div>
+        <div class="text-xs text-muted">${KSI.esc([rx.prescription_no, CL_RX_SOURCES[rx.source] || rx.source, rx.visit_no].filter(Boolean).join(' · '))}</div></div></div>
+      <div style="padding:8px 12px 10px">${rx.items.map(i => `<div class="cl-treat-row">
+          <div><strong>${KSI.esc(i.name)}</strong> × ${i.quantity}${i.outside ? ' <em>(buy outside)</em>' : ''}</div>
+          <div class="cl-vital-facts"><span><em>Dose</em> ${KSI.esc(i.dose || '—')}</span><span><em>How often</em> ${KSI.esc(i.frequency || '—')}</span><span><em>For</em> ${KSI.esc(clDuration(i.duration))}</span></div>
+          ${i.instructions ? `<div class="text-xs">${KSI.esc(i.instructions)}</div>` : ''}
+        </div>`).join('')}
+        ${rx.pharmacy_instructions ? `<div class="cl-readout-note"><strong>Instructions to the pharmacy:</strong> ${KSI.esc(rx.pharmacy_instructions)}</div>` : ''}</div>
+    </div>`).join('')}${given}`;
+}
+
+/** "7" was typed for seven days; anything else is shown as written. */
+function clDuration(value) {
+  const text = String(value || '').trim();
+  return /^\d+$/.test(text) ? `${text} day${text === '1' ? '' : 's'}` : text || '—';
+}
+
+function clDispensedCards(medicines) {
+  return medicines.map(m => `<div class="inv-result-card"><div class="inv-result-header" style="cursor:default"><div>
+      <div style="font-size:11px;font-weight:700">${m.items.map(i => `${KSI.esc(i.name)} × ${i.quantity}`).join(', ') || '—'}</div>
+      <div class="text-xs text-muted">${KSI.esc(m.dispensing_no)} · ${KSI.fmtDateTime(m.dispensed_at)} · ${KSI.esc(m.dispensed_by)}${m.kind === 'refill' ? ' · Refill' : ''}</div></div></div></div>`).join('');
+}
+
+/** History typed on this visit's forms, at the top of the side panel while it is being written. */
+function clNowCard(elId, rows) {
+  const el = document.getElementById(elId);
+  const filled = rows.filter(([, text]) => String(text || '').trim());
+  el.style.display = filled.length ? '' : 'none';
+  el.innerHTML = filled.length ? `<div class="triage-readout"><div class="triage-readout-title">History — this visit</div>${filled.map(([label, text]) =>
+    `<div class="hist-field"><div class="hist-field-lbl">${label}</div><div class="hist-field-val" style="white-space:pre-wrap">${KSI.esc(String(text).trim())}</div></div>`).join('')}</div>` : '';
+}
+
+// ── History box: the patient's record beside theatre pages, theatre booking and Diagnosis Report ──
+const CL_BOXES = {};
+const CL_BOX_TABS = [['summary', 'Summary'], ['visits', 'Visits'], ['orders', 'Tests & surgery'], ['medicines', 'Medicines']];
+
+function clBoxAllowed() {
+  return ['triage.view', 'optometry.view', 'ophthalmology.view', 'theatre.booking.manage', 'theatre.preop.view', 'theatre.intraop.view',
+    'theatre.postop.view', 'diagnostics.report.view'].some(p => KSI.can(p));
+}
+
+/** Shows the patient's record in #id. Drawing the same patient again keeps the tab and does not reload, unless fresh. */
+async function clHistoryBox(id, patientId, fresh = false) {
+  const el = document.getElementById(id);
+  if (!el || !clBoxAllowed()) return;
+  let box = CL_BOXES[id];
+  if (box?.patientId === patientId && !fresh) return;
+  box = CL_BOXES[id] = { patientId, tab: box?.patientId === patientId ? box.tab : 'summary', data: null };
+  el.classList.remove('hidden');
+  el.parentElement.classList.add('with-history');
+  el.innerHTML = `<div class="hist-header"><span class="hist-title">Patient history</span></div>
+    <div class="ophtho-right-tabs">${CL_BOX_TABS.map(([tab, label]) => `<div class="ophtho-right-tab" data-tab="${tab}" onclick="clBoxTab('${id}', '${tab}')">${label}</div>`).join('')}</div>
+    <div class="cl-box-body" id="${id}-body"></div>`;
+  clBoxTab(id, box.tab);
+  const data = await clLoadHistory(`${id}-body`, patientId, 0);
+  if (CL_BOXES[id] !== box || !data) return;
+  box.data = data;
+  // Staff who read reports in Diagnostics may open them here too.
+  data.can_open_results = data.can_view_results || KSI.can('diagnostics.history.view');
+  clBoxTab(id, box.tab);
+}
+
+function clBoxTab(id, tab) {
+  const box = CL_BOXES[id];
+  if (!box) return;
+  box.tab = tab;
+  document.querySelectorAll(`#${id} .ophtho-right-tab`).forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  if (!box.data) return;
+  document.getElementById(`${id}-body`).innerHTML = {
+    summary: () => clTreatmentsHtml(box.data) + clVitalsHtml(box.data),
+    visits: () => clHistoryHtml(box.data),
+    orders: () => clOrdersHtml(box.data),
+    medicines: () => clMedicinesHtml(box.data),
+  }[tab]();
+}
+
+function clHistoryBoxHide(id) {
+  const el = document.getElementById(id);
+  delete CL_BOXES[id];
+  if (!el) return;
+  el.classList.add('hidden');
+  el.parentElement.classList.remove('with-history');
+  el.innerHTML = '';
+}
+
 /** Tests done in a visit, under its clinical records. */
 function clVisitTestsHtml(data, visitId) {
   const tests = (data.diagnostics || []).filter(t => t.visit_id === visitId && t.status !== 'cancelled');
   if (!tests.length) return '';
-  return `<div class="triage-readout"><div class="triage-readout-title">Tests</div>${tests.map(t => clTestCard(t, data.can_view_results)).join('')}</div>`;
+  return `<div class="triage-readout"><div class="triage-readout-title">Tests</div>${tests.map(t => clTestCard(t, data.can_open_results ?? data.can_view_results)).join('')}</div>`;
 }
 
 const CL_TEAM_ROLES = { surgeon: 'Surgeon', assistant: 'Assistant', anaesthetist: 'Anaesthetist', scrub_nurse: 'Scrub nurse', anaesthesia_nurse: 'Anaesthesia nurse', runner: 'Runner' };
@@ -737,7 +885,7 @@ function clOrdersHtml(data) {
     parts.push(heading('Tests and results', !parts.length)
       + waiting.map(inv => card(`${KSI.esc(inv.name)} · ${KSI.esc(uiLabel('eye', inv.eye))}`,
         `${KSI.esc(inv.request_no || '')} · ${KSI.esc(inv.visit_no)} · ${KSI.fmtDate(inv.requested_at)}`, uiBadge('investigationStatus', inv.status))).join('')
-      + tests.map(t => clTestCard(t, data.can_view_results)).join(''));
+      + tests.map(t => clTestCard(t, data.can_open_results ?? data.can_view_results)).join(''));
   }
   if (surgery.length) {
     parts.push(heading('Surgery and procedures recommended', !parts.length) + surgery.map(s => card(`${KSI.esc(s.name)} · ${KSI.esc(uiLabel('eye', s.eye))}`,
@@ -749,9 +897,7 @@ function clOrdersHtml(data) {
       uiBadge('theatreStatus', c.status), data.can_view_results ? clTheatreDetail(c) : '')).join(''));
   }
   if (medicines.length) {
-    parts.push(heading('Medicines handed over', !parts.length) + medicines.map(m => card(
-      m.items.map(i => `${KSI.esc(i.name)} × ${i.quantity}`).join(', ') || '—',
-      `${KSI.esc(m.dispensing_no)} · ${KSI.fmtDateTime(m.dispensed_at)} · ${KSI.esc(m.dispensed_by)}${m.kind === 'refill' ? ' · Refill' : ''}`, '')).join(''));
+    parts.push(heading('Medicines handed over', !parts.length) + clDispensedCards(medicines));
   }
   if (optical.length) {
     parts.push(heading('Spectacle orders', !parts.length) + optical.map(o => card(
@@ -782,7 +928,7 @@ function clTheatreDetail(c) {
 // ── Test results (doctors) ──
 async function clResultOpen(bookingId) {
   try {
-    const { result: r } = await KSI.get(`clinical/results/${bookingId}`);
+    const r = KSI.can('ophthalmology.results.view') ? (await KSI.get(`clinical/results/${bookingId}`)).result : await clDiagnosticResult(bookingId);
     document.getElementById('clr-title').textContent = `${r.name} · ${uiLabel('eye', r.eye)}`;
     document.getElementById('clr-subtitle').textContent =
       `${r.patient.full_name} · ${r.patient.reg_no} · ${r.booking_no}${r.visit_no ? ` · Visit ${r.visit_no}` : ''}`;
@@ -808,8 +954,15 @@ async function clResultOpen(bookingId) {
   }
 }
 
+/** The same report read through Diagnostics, for its staff who are not told about results as doctors are. */
+async function clDiagnosticResult(bookingId) {
+  const { booking: b } = await KSI.get(`diagnostics/bookings/${bookingId}`);
+  return { booking_id: b.id, booking_no: b.booking_no, name: b.procedure.name, eye: b.eye, status: b.status, visit_no: b.visit_no,
+    referring: b.referring.id ? b.referring.name : null, patient: b.patient, report: b.report };
+}
+
 function clResultFile(bookingId, fileId) {
-  KSI.openFile(`clinical/results/${bookingId}/files/${fileId}`).catch(error => showToast('Cannot open file', error.message, 'error'));
+  KSI.openFile(`${KSI.can('ophthalmology.results.view') ? 'clinical/results' : 'diagnostics/bookings'}/${bookingId}/files/${fileId}`).catch(error => showToast('Cannot open file', error.message, 'error'));
 }
 
 /** The bell: results waiting to be opened by this doctor. */

@@ -44,5 +44,6 @@ async function histTab(tab) {
     if (data) document.getElementById('ph-patient').innerHTML = uiPatientCard({ ...PHIST.patient, glaucoma: data.glaucoma });
   }
   if (!PHIST.history || PHIST.tab !== tab) return;
-  body.innerHTML = tab === 'orders' ? clOrdersHtml(PHIST.history) : clHistoryHtml(PHIST.history);
+  body.innerHTML = tab === 'orders' ? clOrdersHtml(PHIST.history) : tab === 'medicines' ? clMedicinesHtml(PHIST.history)
+    : clTreatmentsHtml(PHIST.history) + clVitalsHtml(PHIST.history) + clHistoryHtml(PHIST.history);
 }
