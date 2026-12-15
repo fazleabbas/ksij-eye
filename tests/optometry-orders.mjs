@@ -87,7 +87,7 @@ const inv = ws.record.investigations[0];
 check('completing books the test at Diagnostics', !!inv?.booking_id && inv.status === 'booked');
 equal('as requested by Optometry', sql(`SELECT CONCAT(source, '|', referring_user_id) FROM diagnostic_bookings WHERE id = ${inv.booking_id}`), `optometry|${optometrist.id}`);
 equal('against the optometry assessment', sql(`SELECT CONCAT(source, '|', assessment_id IS NOT NULL, '|', consultation_id IS NULL) FROM investigation_requests WHERE id = ${inv.id}`), 'optometry|1|1');
-check('without a bill until the patient checks in', sql(`SELECT bill_id IS NULL FROM diagnostic_bookings WHERE id = ${inv.booking_id}`) === '1');
+equal('its bill is already at the cashier', sql(`SELECT bl.status FROM diagnostic_bookings b JOIN bills bl ON bl.id = b.bill_id WHERE b.id = ${inv.booking_id}`), 'pending');
 check('the visit history says so', sql(`SELECT COUNT(*) FROM visit_status_history WHERE visit_id = ${visit.id} AND note LIKE '%1 investigation booked at Diagnostics%'`) === '1');
 
 // ─── The result comes back to the optometrist ─────────────────────────────

@@ -144,7 +144,10 @@ final class DashboardController
         ]);
         $add($sections, 'diagnostics.booking.view', $ctx, 'Diagnostics', 'diag-booking', [
             ['label' => 'Booked, not yet done', 'value' => $count("SELECT COUNT(*) FROM diagnostic_bookings WHERE status IN ('scheduled', 'arrived')")],
-            ['label' => 'Waiting for a report', 'value' => $count("SELECT COUNT(*) FROM diagnostic_bookings WHERE status = 'arrived'")],
+            ['label' => 'Waiting for a report', 'value' => $count(
+                "SELECT COUNT(*) FROM diagnostic_bookings b LEFT JOIN visits v ON v.id = b.visit_id LEFT JOIN bills bl ON bl.id = b.bill_id
+                  WHERE b.status = 'arrived' AND " . \App\Services\DiagnosticService::READY_SQL
+            )],
         ]);
         $add($sections, 'theatre.booking.view', $ctx, 'Theatre', 'theatre-booking', [
             ['label' => 'Operating today', 'value' => $count(

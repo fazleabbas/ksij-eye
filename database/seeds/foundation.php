@@ -15,6 +15,7 @@ return static function (PDO $pdo): void {
         ['patients.create', 'Patients', 'Register patients'],
         ['patients.update', 'Patients', 'Edit patient details'],
         ['patients.number.correct', 'Patients', 'Correct a patient\'s file number (with a reason)'],
+        ['patients.card.replace', 'Patients', 'Bill a lost patient card'],
         ['patients.files.view', 'Patients', 'View scanned patient files'],
         ['patients.files.upload', 'Patients', 'Upload patient files'],
 
@@ -56,6 +57,8 @@ return static function (PDO $pdo): void {
         ['ophthalmology.surgery.recommend', 'Clinical', 'Recommend surgery from a consultation'],
         ['optometry.investigations.request', 'Clinical', 'Request investigations from an optometry assessment'],
         ['ophthalmology.results.view', 'Clinical', 'See test results and theatre notes in patient history; told when results are ready'],
+
+        ['clinical.medical_history', 'Clinical', 'Bill a written Medical History report from the doctor\'s or optometry page'],
 
         ['theatre.booking.view', 'Theatre', 'View theatre bookings'],
         ['theatre.booking.manage', 'Theatre', 'Create and edit theatre bookings'],
@@ -164,12 +167,12 @@ return static function (PDO $pdo): void {
     $roles = [
         'admin' => ['Admin', 'Full system access. Always holds every permission.', 'purple', true, true, ['*']],
         'reception' => ['Reception', 'Front desk — patient registration and visits.', 'blue', true, false, [
-            'dashboard.view', 'patients.view', 'patients.create', 'patients.update', 'patients.files.view', 'patients.files.upload',
+            'dashboard.view', 'patients.view', 'patients.create', 'patients.update', 'patients.card.replace', 'patients.files.view', 'patients.files.upload',
             'visits.*', ...$selfService]],
         'cashier' => ['Cashier', 'Billing, payments, discount and refund requests.', 'amber', true, false, [
             'dashboard.view', 'patients.view', 'visits.view', 'payments.*', 'refunds.*', 'reports.view', 'reports.financial', ...$selfService]],
         'clinical' => ['Clinical', 'Nursing and clinical support — triage, optometry, theatre nursing.', 'teal', true, false, [
-            'dashboard.view', 'patients.view', 'visits.view', 'visits.emergency', 'triage.*', 'optometry.*', 'ophthalmology.view',
+            'dashboard.view', 'patients.view', 'visits.view', 'visits.emergency', 'triage.*', 'optometry.*', 'ophthalmology.view', 'clinical.medical_history',
             'theatre.booking.view', 'theatre.preop.*', 'theatre.intraop.*', 'theatre.postop.*', 'theatre.history.view',
             'diagnostics.booking.view', 'diagnostics.booking.manage', 'diagnostics.booking.checkin', 'diagnostics.booking.cancel',
             'diagnostics.report.view', 'diagnostics.report.record', 'diagnostics.history.view', 'diagnostics.nocharge.request',
@@ -177,10 +180,10 @@ return static function (PDO $pdo): void {
         // Optometry with test results (the Clinical role, shared with triage nurses, sees status only).
         'optometrist' => ['Optometrist', 'Optometry — refraction, biometry, investigations and their results.', 'teal', true, false, [
             'dashboard.view', 'patients.view', 'patients.files.view', 'visits.view', 'triage.view', 'optometry.*', 'ophthalmology.view',
-            'ophthalmology.results.view', 'diagnostics.booking.view', 'diagnostics.history.view', 'reports.view', ...$selfService]],
+            'clinical.medical_history', 'ophthalmology.results.view', 'diagnostics.booking.view', 'diagnostics.history.view', 'reports.view', ...$selfService]],
         'doctor' => ['Doctor', 'Ophthalmologists — consultations, surgery and diagnostic reporting.', 'green', true, false, [
             'dashboard.view', 'patients.view', 'patients.files.view', 'visits.view', 'visits.emergency', 'triage.view', 'optometry.view',
-            'ophthalmology.*', 'theatre.*', 'diagnostics.*', 'pharmacy.orders.view', 'reports.view', 'reports.clinical', 'mtuha.view', ...$selfService]],
+            'clinical.medical_history', 'ophthalmology.*', 'theatre.*', 'diagnostics.*', 'pharmacy.orders.view', 'reports.view', 'reports.clinical', 'mtuha.view', ...$selfService]],
         'pharmacist' => ['Pharmacist', 'Medication orders, dispensing and walk-in sales.', 'green', true, false, [
             'dashboard.view', 'patients.view', 'pharmacy.*', 'reports.view', ...$selfService]],
         'optical' => ['Optical Technician', 'Spectacle orders, supplier tracking and dispensing.', 'blue', true, false, [
@@ -276,7 +279,8 @@ return static function (PDO $pdo): void {
     }
 
     // ── Price list (unconfirmed until finance signs off) ──────────────────
-    // The consultation prices are always needed: registering a visit bills one of them.
+    // The consultation prices are always needed: registering a visit bills one of them. So are the
+    // Medical History and lost card charges, which have their own buttons.
     // The rest are the prototype's example prices, added only to a brand-new install (no users
     // yet), so a clinic that cleared them for its own list never sees them come back.
     $fresh = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() === 0;
@@ -285,6 +289,8 @@ return static function (PDO $pdo): void {
         ['CONS-FAST', 'consultation', 'Consultation — Fast Track', 40000],
         ['CONS-FOLLOWUP', 'consultation', 'Doctor Follow-Up', 15000],
         ['CONS-SURG-FOLLOWUP', 'consultation', 'Surgery Follow-Up', 15000],
+        ['OTH-MEDICAL-HISTORY', 'other', 'Medical History Report', 20000],
+        ['OTH-LOST-CARD', 'other', 'Patient Card Replacement', 2000],
     ];
     $examplePrices = [
         ['INV-OCT', 'investigation', 'OCT Scan', 80000],

@@ -13,9 +13,10 @@ use App\Core\Sequence;
 /**
  * Diagnostics: bookings, check-in and reports.
  *
- * A booking carries no charge — the bill is raised when the patient arrives on the test day,
- * and the test itself is never blocked by payment. "No charge" is a full discount request on
- * that bill, so it is decided in the existing approval queue. Free text is encrypted.
+ * Booking a test raises its bill at the cashier at once, whoever books it and whether it is for
+ * today or a later day. The test joins Diagnosis Report once that bill is paid (or approved as
+ * "No charge"); tests of an emergency visit go there straight away. "No charge" is a full
+ * discount request on the bill, decided in the existing approval queue. Free text is encrypted.
  */
 final class DiagnosticService
 {
@@ -31,7 +32,7 @@ final class DiagnosticService
                 b.price_item_id, b.laser_type_id, b.patient_id,
                 pi.name AS procedure_name, pi.unit_price, pi.is_laser,
                 lt.label AS laser_type,
-                v.visit_no, v.is_fast_track AS visit_fast_track,
+                v.visit_no, v.is_fast_track AS visit_fast_track, COALESCE(v.is_emergency, 0) AS visit_emergency,
                 p.reg_no, p.first_name_enc, p.middle_name_enc, p.last_name_enc, p.gender, p.date_of_birth_enc,
                 TRIM(CONCAT_WS(' ', ru.first_name, ru.last_name)) AS referring_name, b.referring_user_id,
                 TRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)) AS created_by_name,
@@ -49,10 +50,13 @@ final class DiagnosticService
            LEFT JOIN diagnostic_results r ON r.booking_id = b.id
            LEFT JOIN users dr ON dr.id = r.reporting_user_id";
 
+    /** The patient may go for the test: it is paid for, waived, or part of an emergency visit. */
+    public const READY_SQL = "(bl.status IN ('paid', 'exempted') OR (v.is_emergency = 1 AND bl.id IS NOT NULL))";
+
     // ─── Lists ───────────────────────────────────────────────────────────
 
     /**
-     * @param string $scope bookings (desk list), queue (waiting for a report) or history (reported)
+     * @param string $scope bookings (desk list), queue (paid for, waiting for a report) or history (reported)
      */
     public static function listBookings(string $scope, array $filters, AuthContext $ctx): array
     {
@@ -62,6 +66,9 @@ final class DiagnosticService
             default => Database::in('s', self::OPEN_STATUSES),
         };
         $where = ["b.status IN ($in)"];
+        if ($scope === 'queue') {
+            $where[] = self::READY_SQL;
+        }
         if ($scope === 'bookings' && ($filters['status'] ?? '') !== '' && in_array($filters['status'], self::OPEN_STATUSES, true)) {
             $where = ['b.status = :status'];
             $params = ['status' => $filters['status']];
@@ -127,6 +134,7 @@ final class DiagnosticService
             'visit_id' => $r['visit_id'] === null ? null : (int) $r['visit_id'],
             'visit_no' => $r['visit_no'],
             'is_fast_track' => (bool) $r['visit_fast_track'],
+            'is_emergency' => (bool) $r['visit_emergency'],
             'procedure' => ['id' => (int) $r['price_item_id'], 'name' => $r['procedure_name'], 'unit_price' => (float) $r['unit_price'], 'is_laser' => (bool) $r['is_laser']],
             'laser_type' => $r['laser_type'],
             'laser_type_id' => $r['laser_type_id'] === null ? null : (int) $r['laser_type_id'],
@@ -168,7 +176,7 @@ final class DiagnosticService
 
     /**
      * Creates one booking per procedure — and, for laser therapy, one per laser type,
-     * exactly as the desk books them.
+     * exactly as the desk books them, and sends the bill of each to the cashier.
      *
      * @param array $data patient_id, referring_user_id, eye, timing, scheduled_for, procedures[]
      * @return array<int, array> the bookings created
@@ -195,6 +203,8 @@ final class DiagnosticService
                 if ($laserTypeId !== null) {
                     self::replaceSubtypes($id, $procedure['laser_subtype_ids'] ?? []);
                 }
+                self::charge(self::lock($id), $ctx);
+                self::arriveIfReady($id, $ctx->userId);
                 $created[] = self::present(self::find($id));
             }
         }
@@ -259,6 +269,16 @@ final class DiagnosticService
             if ($data['laser_type_id'] !== null) {
                 self::replaceSubtypes($id, $data['laser_subtype_ids'] ?? []);
             }
+            // The cashier's line says which eye and which day: keep it true while the bill is unpaid.
+            if ($row['bill_id'] !== null) {
+                $text = self::billDescription(self::lock($id));
+                Database::execute(
+                    "UPDATE bills SET description = :d, updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
+                      WHERE id = :id AND status = 'pending' AND description <> :d2",
+                    ['d' => $text, 'd2' => $text, 'by' => $ctx->userId, 'id' => (int) $row['bill_id']]
+                );
+            }
+            self::arriveIfReady($id, $ctx->userId);
             return self::present(self::find($id));
         });
     }
@@ -272,47 +292,84 @@ final class DiagnosticService
     // ─── Check-in and charging ───────────────────────────────────────────
 
     /**
-     * Marks the patient as arrived and raises the bill. With $noChargeReason the bill is raised
-     * and sent to the approval queue as a full discount; the test still goes ahead either way.
+     * Marks the patient as arrived by hand: a test paid for ahead of its day, or one not paid yet.
+     * A booking without a bill (made before bills were raised at booking, or its bill was cancelled)
+     * is charged now. With $noChargeReason the bill goes to the approval queue as a full discount.
      */
     public static function checkIn(int $id, ?string $noChargeReason, ?string $remarks, AuthContext $ctx): array
     {
         return Database::transaction(function () use ($id, $noChargeReason, $remarks, $ctx): array {
             $row = self::lock($id);
-            if (!in_array($row['status'], ['scheduled', 'cancellation_requested'], true) || $row['bill_id'] !== null) {
+            if ($row['status'] !== 'scheduled' && !($row['status'] === 'arrived' && $row['bill_id'] === null)) {
                 throw HttpException::conflict('booking_state', 'This booking has already been checked in.');
             }
-            $billId = self::raiseBill($row, $ctx);
-            Database::execute(
-                "UPDATE diagnostic_bookings SET status = 'arrived', bill_id = :bill, arrived_at = UTC_TIMESTAMP(3), arrived_by = :by,
-                        updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1
-                  WHERE id = :id",
-                ['bill' => $billId, 'by' => $ctx->userId, 'by2' => $ctx->userId, 'id' => $id]
-            );
+            $billId = $row['bill_id'] === null ? self::charge($row, $ctx) : (int) $row['bill_id'];
+            self::markArrived($id, $ctx->userId);
             $approvalId = $noChargeReason === null ? null : self::requestNoCharge($billId, $noChargeReason, $remarks, $ctx);
             return self::present(self::find($id)) + ['no_charge_approval_id' => $approvalId];
         });
     }
 
-    /** Raises the test bill at the price-list rate. Returns the bill id. */
-    private static function raiseBill(array $booking, AuthContext $ctx): int
+    private static function markArrived(int $id, int $userId): void
+    {
+        Database::execute(
+            "UPDATE diagnostic_bookings SET status = 'arrived', arrived_at = UTC_TIMESTAMP(3), arrived_by = :by,
+                    updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1
+              WHERE id = :id",
+            ['by' => $userId, 'by2' => $userId, 'id' => $id]
+        );
+    }
+
+    /**
+     * A test due today is checked in by itself once it may go ahead (READY_SQL), so nobody has to
+     * come back to the booking desk after paying. One for a later day is checked in on that day.
+     */
+    private static function arriveIfReady(int $id, int $userId): void
+    {
+        $ready = Database::value(
+            "SELECT 1 FROM diagnostic_bookings b
+               LEFT JOIN visits v ON v.id = b.visit_id
+               LEFT JOIN bills bl ON bl.id = b.bill_id
+              WHERE b.id = :id AND b.status = 'scheduled' AND b.day_date <= :today AND " . self::READY_SQL,
+            ['id' => $id, 'today' => Format::localToday()]
+        );
+        if ($ready) {
+            self::markArrived($id, $userId);
+        }
+    }
+
+    /** What the cashier reads: the test, the eye and, for a later day, the date. */
+    private static function billDescription(array $booking): string
+    {
+        $name = Database::value('SELECT name FROM price_items WHERE id = :id', ['id' => (int) $booking['price_item_id']]);
+        $eye = $booking['eye'] === 'both' ? 'Both eyes' : ucfirst($booking['eye']) . ' eye';
+        $day = (string) $booking['day_date'] > Format::localToday()
+            ? ', booked for ' . (new \DateTimeImmutable($booking['day_date']))->format('j M Y') : '';
+        return "$name — $eye ({$booking['booking_no']})$day";
+    }
+
+    /** Raises the test bill at the price-list rate and links it to the booking. Returns the bill id. */
+    private static function charge(array $booking, AuthContext $ctx): int
     {
         $item = Database::one('SELECT id, name, unit_price FROM price_items WHERE id = :id', ['id' => (int) $booking['price_item_id']])
             ?? throw HttpException::conflict('price_item', 'This procedure is no longer on the price list.');
-        $eyeLabel = $booking['eye'] === 'both' ? 'Both eyes' : ucfirst($booking['eye']) . ' eye';
-        return BillingService::createBill(
+        $emergency = $booking['visit_id'] !== null
+            && (bool) Database::value('SELECT is_emergency FROM visits WHERE id = :id', ['id' => (int) $booking['visit_id']]);
+        $billId = BillingService::createBill(
             (int) $booking['patient_id'],
             $booking['visit_id'] === null ? null : (int) $booking['visit_id'],
             'investigation',
-            "{$item['name']} — $eyeLabel ({$booking['booking_no']})",
+            self::billDescription($booking),
             [['price_item_id' => (int) $item['id'], 'description' => $item['name'], 'quantity' => 1, 'unit_price' => (float) $item['unit_price']]],
             false,
             null,
-            true,
+            $emergency,
             $ctx->userId,
             'diagnostic_booking',
             (int) $booking['id'],
         );
+        Database::execute('UPDATE diagnostic_bookings SET bill_id = :bill WHERE id = :id', ['bill' => $billId, 'id' => (int) $booking['id']]);
+        return $billId;
     }
 
     /** "No charge": a full discount request an administrator decides on. Returns its id, or null when nothing is due. */
@@ -326,6 +383,9 @@ final class DiagnosticService
         if ($due <= 0) {
             return null;
         }
+        if ($bill['status'] !== 'pending') {
+            throw HttpException::conflict('bill_state', "Bill {$bill['bill_no']} is already waiting for an approval decision.");
+        }
         $approval = ApprovalService::create('discount', (int) $bill['patient_id'], $billId, null, $due, $reason, null, $remarks, $ctx->userId);
         Database::execute(
             "UPDATE bills SET status = 'discount_requested', updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
@@ -335,10 +395,20 @@ final class DiagnosticService
         return (int) $approval['id'];
     }
 
-    /** Keeps a booking in step with its bill: a cancelled bill leaves the test to be charged again. */
+    /**
+     * Keeps a booking in step with its bill: once paid or waived the test may go ahead; a cancelled
+     * bill leaves the test to be charged again.
+     */
     public static function onBillSettled(array $bill, string $outcome): void
     {
-        if (($bill['source_type'] ?? '') !== 'diagnostic_booking' || $bill['source_id'] === null || $outcome !== 'cancelled') {
+        if (($bill['source_type'] ?? '') !== 'diagnostic_booking' || $bill['source_id'] === null) {
+            return;
+        }
+        if ($outcome === 'paid') {
+            self::arriveIfReady((int) $bill['source_id'], \App\Core\Auth::require()->userId);
+            return;
+        }
+        if ($outcome !== 'cancelled') {
             return;
         }
         Database::execute(
@@ -526,7 +596,8 @@ final class DiagnosticService
 
     /**
      * A report is written only once the test is paid for, or approved as "No charge" (a free
-     * test's bill is exempted when it is raised). Corrections to a written report are not affected.
+     * test's bill is exempted when it is raised). An emergency visit's test is not held up by
+     * payment. Corrections to a written report are not affected.
      */
     private static function assertSettled(array $booking): void
     {
@@ -535,8 +606,12 @@ final class DiagnosticService
         if (in_array($status, self::SETTLED_BILL, true)) {
             return;
         }
+        if ($status !== null && $booking['visit_id'] !== null
+            && Database::value('SELECT is_emergency FROM visits WHERE id = :id', ['id' => (int) $booking['visit_id']])) {
+            return;
+        }
         throw HttpException::conflict('unpaid', match ($status) {
-            null => 'The patient has not been checked in. Check them in and take payment before writing the report.',
+            null => 'This test has no bill. Check the patient in at Diagnostic Booking to raise it, and take payment before writing the report.',
             'discount_requested' => 'The "No charge" request is waiting for approval. The report can be written once it is approved.',
             default => 'This test has not been paid for. The patient pays at the cashier before the report is written.',
         });

@@ -10,10 +10,11 @@ const patient = (await api.post('patients', {
   first_name: 'Colour', last_name: `Test${run}`, gender: 'male', date_of_birth: '1988-08-08',
   phone: `25579${run}1`, address: 'Dar es Salaam', kin_name: 'Asha', kin_relationship: 'Spouse', kin_phone: `25579${run}2`,
 })).patient;
-await api.post('diagnostics/bookings', {
+const { bookings } = await api.post('diagnostics/bookings', {
   patient_id: patient.id, referring_user_id: me.id, eye: 'right', timing: 'now',
   procedures: procedures.filter(p => !p.is_laser).map(p => ({ price_item_id: p.id })),
 });
+await api.payDiagnostic(bookings[0].id);   // the report queue lists paid tests only
 await launch(9516);
 await signIn();
 await evaluate(`showModule('diag-booking')`);

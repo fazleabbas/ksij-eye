@@ -44,6 +44,7 @@
               <option value="optical">Optical</option>
               <option value="surgery">Surgery</option>
               <option value="pharmacy">Pharmacy</option>
+              <option value="other">Other</option>
             </select>
             <input type="date" class="filter-select" id="cs-from" onchange="csFilterChanged()" title="Raised from">
             <input type="date" class="filter-select" id="cs-to" onchange="csFilterChanged()" title="Raised to">

@@ -22,13 +22,13 @@
         <div class="info-bar">
           <span class="info-bar-title">How a test is charged</span>
           <div class="diag-flow">
-            <div class="diag-flow-step active"><div class="diag-flow-dot"></div>Booked (no charge yet)</div>
+            <div class="diag-flow-step active"><div class="diag-flow-dot"></div>Booked — bill at the cashier</div>
             <span class="diag-flow-arrow">→</span>
-            <div class="diag-flow-step"><div class="diag-flow-dot"></div>Checked in — bill raised</div>
+            <div class="diag-flow-step"><div class="diag-flow-dot"></div>Paid — shows in Diagnosis Report</div>
             <span class="diag-flow-arrow">→</span>
             <div class="diag-flow-step"><div class="diag-flow-dot"></div>Test done and reported</div>
           </div>
-          <span class="muted-note" style="margin-left:auto">A test is never held up by payment. Cancellations need an administrator.</span>
+          <span class="muted-note" style="margin-left:auto">Emergencies go ahead before payment. Cancellations need an administrator.</span>
         </div>
 
         <div class="card">

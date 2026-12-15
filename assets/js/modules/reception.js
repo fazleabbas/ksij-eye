@@ -709,6 +709,7 @@ async function ptOpenPatient(patientId, tab = 'personal') {
     document.getElementById('pv-meta').textContent = `Registered ${KSI.fmtDateTime(p.registered_at)} by ${p.registered_by}`;
     document.getElementById('pv-edit-btn').style.display = KSI.can('patients.update') ? '' : 'none';
     document.getElementById('pv-fileno-btn').style.display = KSI.can('patients.number.correct') ? '' : 'none';
+    document.getElementById('pv-card-btn').style.display = KSI.can('patients.card.replace') && p.status === 'active' ? '' : 'none';
     document.getElementById('pv-visit-btn').style.display = KSI.can('visits.create') && p.status === 'active' ? '' : 'none';
     document.querySelector('#pv-tabs [data-tab="files"]').style.display = KSI.can('patients.files.view') ? '' : 'none';
     document.getElementById('pv-upload-wrap').style.display = KSI.can('patients.files.upload') ? '' : 'none';

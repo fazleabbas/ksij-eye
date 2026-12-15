@@ -147,7 +147,7 @@ final class DiagnosticController
         return ['booking' => $updated];
     }
 
-    /** Check-in on the test day: the bill is raised here, or sent for a no-charge decision. */
+    /** Check-in by hand on the test day, with or without asking for the test not to be charged. */
     public function checkIn(Request $request, array $params): array
     {
         $ctx = Auth::require();

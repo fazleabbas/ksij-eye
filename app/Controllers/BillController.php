@@ -16,6 +16,7 @@ use App\Services\ApprovalService;
 use App\Services\BillingService;
 use App\Services\ClinicalOrders;
 use App\Services\EfdService;
+use App\Services\PatientCharge;
 use App\Services\PatientService;
 
 /** Cashier: payment queue, history, payment, discount and cancellation requests, receipts. */
@@ -56,7 +57,33 @@ final class BillController
         foreach (Database::all("SELECT bill_type, COUNT(*) AS c FROM bills WHERE status IN ('pending', 'discount_requested', 'cancellation_requested') GROUP BY bill_type") as $row) {
             $counts[$row['bill_type']] = (int) $row['c'];
         }
-        return $this->page($request, $where, $params, 'b.is_deferred DESC, b.id ASC') + ['counts' => $counts + ['all' => array_sum($counts)]];
+        // Emergencies first, then oldest first; a test booked for a later day comes after today's patients.
+        $later = "EXISTS (SELECT 1 FROM diagnostic_bookings db WHERE db.bill_id = b.id AND db.day_date > '" . Format::localToday() . "')";
+        return $this->page($request, $where, $params, "b.is_deferred DESC, $later, b.id ASC") + ['counts' => $counts + ['all' => array_sum($counts)]];
+    }
+
+    /**
+     * Bills raised after the last one this screen has seen: how many wait for payment, and those the
+     * cashier is told about in a pop-up (Medical History, lost card). Without "after", only the
+     * starting point.
+     */
+    public function newBills(Request $request): array
+    {
+        $latest = (int) Database::value('SELECT COALESCE(MAX(id), 0) FROM bills');
+        $after = $request->query('after', '');
+        if (!preg_match('/^\d{1,18}$/', $after)) {
+            return ['latest_id' => $latest, 'waiting' => 0, 'alerts' => []];
+        }
+        [$in, $kinds] = Database::in('k', array_keys(PatientCharge::KINDS));
+        $range = ['after' => (int) $after, 'latest' => $latest];
+        return [
+            'latest_id' => $latest,
+            'waiting' => (int) Database::value("SELECT COUNT(*) FROM bills WHERE id > :after AND id <= :latest AND status = 'pending'", $range),
+            'alerts' => array_map([$this, 'present'], Database::all(
+                self::SELECT . " WHERE b.id > :after AND b.id <= :latest AND b.status = 'pending' AND b.source_type IN ($in) ORDER BY b.id LIMIT 20",
+                $range + $kinds
+            )),
+        ];
     }
 
     /** Payment history: paid, unpaid or all bills. */

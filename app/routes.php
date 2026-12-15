@@ -12,6 +12,7 @@ use App\Controllers\DiagnosticController;
 use App\Controllers\OphthalmologyController;
 use App\Controllers\OpticalController;
 use App\Controllers\OptometryController;
+use App\Controllers\PatientChargeController;
 use App\Controllers\PatientController;
 use App\Controllers\PharmacyController;
 use App\Controllers\TriageController;
@@ -79,6 +80,11 @@ return static function (Router $r): void {
     $r->add('GET',  '/patients/{id}',                     [PatientController::class, 'show'],     'patients.view');
     $r->add('PUT',  '/patients/{id}',                     [PatientController::class, 'update'],   'patients.update');
     $r->add('PUT',  '/patients/{id}/file-number',         [PatientController::class, 'correctFileNumber'], 'patients.number.correct');
+    // Fixed charges raised with one button: the amount to confirm, then the bill
+    $r->add('GET',  '/patients/{id}/medical-history-charge', [PatientChargeController::class, 'medicalHistoryQuote'], 'clinical.medical_history');
+    $r->add('POST', '/patients/{id}/medical-history-charge', [PatientChargeController::class, 'medicalHistory'],      'clinical.medical_history');
+    $r->add('GET',  '/patients/{id}/lost-card-charge',       [PatientChargeController::class, 'lostCardQuote'],       'patients.card.replace');
+    $r->add('POST', '/patients/{id}/lost-card-charge',       [PatientChargeController::class, 'lostCard'],            'patients.card.replace');
     $r->add('GET',  '/patients/{id}/files',               [PatientController::class, 'files'],    'patients.files.view');
     $r->add('POST', '/patients/{id}/files',               [PatientController::class, 'upload'],   'patients.files.upload');
     $r->add('GET',  '/patients/{id}/files/{fileId}',      [PatientController::class, 'download'], 'patients.files.view');
@@ -100,6 +106,8 @@ return static function (Router $r): void {
 
     // Cashier
     $r->add('GET',  '/bills',                       [BillController::class, 'index'],           'payments.view');
+    // Polled while the payment screen is open: bills raised since the last one seen. Not user activity.
+    $r->add('GET',  '/bills/new',                   [BillController::class, 'newBills'],        'payments.view', touch: false);
     $r->add('GET',  '/bills/history',               [BillController::class, 'history'],         'payments.history');
     $r->add('GET',  '/bills/{id}',                  [BillController::class, 'show'],            Router::AUTH);
     $r->add('POST', '/bills/{id}/pay',              [BillController::class, 'pay'],             'payments.process');

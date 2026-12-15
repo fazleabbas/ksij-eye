@@ -61,7 +61,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" id="oph-inv-add" onclick="OPH_FORM.addOrder('investigations')">Add investigation</button>
               </div>
               <div data-collect="skip" data-field="investigations" id="oph-inv"></div>
-              <div class="cl-note">Each investigation is billed at the cashier when you complete the consultation.</div>
+              <div class="cl-note">Each investigation is booked and its bill sent to the cashier when you complete the consultation. It is done once paid; emergencies go ahead before payment.</div>
             </div>
 
             <div class="oph-step"><span class="oph-step-no">4</span>Provisional and Final Diagnosis</div>

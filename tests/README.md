@@ -50,7 +50,7 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `theatre-billing-flow.mjs` | The doctor books theatre from the consultation on a chosen date; clearing at Pre-Op sends the bill to the cashier; the patient reaches Intra-Op once paid (or allowed through as an emergency); hold and cancellation leave the bill alone |
 | `booking-date-browser.mjs` | The Booking date on the doctor's surgery and procedure rows |
 | `theatre-worklists-browser.mjs` | Pre-Op lists only patients waiting for clearance and In Theatre only those waiting for their operation; the "Sent" switch shows those already moved on |
-| `diagnostic-payment-browser.mjs` | A diagnostic report needs the test paid (or No charge approved; free tests are exempt): refused before check-in, while unpaid and while No charge waits; on screen the unpaid test explains why |
+| `diagnostic-payment-browser.mjs` | A diagnostic report needs the test paid (or No charge approved; free tests are exempt): refused while unpaid and while No charge waits; Diagnosis Report lists paid tests only |
 | `walkin-approvals.mjs` | A walk-in counter-sale bill (no patient) can be discounted, cancelled and refunded; the refund is found by bill, receipt or EXT number; a walk-in's approval, attachment, receipt, pharmacy order and external spectacle order all open |
 | `walkin-refund-browser.mjs` | New Refund on screen: "Walk-in counter sale?" finds the paid bill by EXT or receipt number, Change clears it, the request is saved for the walk-in |
 | `discount-documents.mjs` | A document attached to one discount request is on file for the patient: listed for the next request (cashier, optical, diagnostics "no charge") and shown to the approver with it; scoped to that patient; refused to users who neither request nor approve discounts |
@@ -67,6 +67,8 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `paediatric-va-browser.mjs` | The same on screen: boxes shown for a child (14 and under), hidden for an adult, Triage value read at Optometry |
 | `client-requests-dec.mjs` | 14-day free return visit for either visit type, counted from the last paid visit (fast track always pays); Post-Op, filters and history name the surgeon who operated; laser items marked on the Price List |
 | `client-requests-dec-browser.mjs` | On screen: + and − on lens powers (screen, print, history), the Backups tab, the laser tick and Retina options |
+| `client-requests-billing.mjs` | Tests are billed when booked (doctor, optometry, desk; today or later) and reach Diagnosis Report once paid, emergencies at once; Medical History 20,000 and lost card 2,000 with one button, never twice while unpaid; new bills for the cashier; who may do each |
+| `client-requests-billing-browser.mjs` | The same on screen: the confirmation, the cashier's pop-up (never over a payment being taken), Lost Card on the patient record |
 | `backup.mjs` | Automatic backups: encrypted, copied to each place, opened only with the recovery password, restored into an empty database and compared; missing drive, failed dump, damaged file, retention |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 

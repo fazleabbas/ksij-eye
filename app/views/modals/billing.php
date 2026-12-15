@@ -287,3 +287,38 @@
     </div>
   </div>
 </div>
+
+<!-- ══ FIXED CHARGE (Medical History, lost card) ════════════════════════ -->
+<div class="modal-overlay" id="modal-patient-charge">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="pc-title"></div>
+        <div class="modal-subtitle" id="pc-subtitle"></div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeModal('modal-patient-charge')" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" id="pc-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" onclick="closeModal('modal-patient-charge')">Cancel</button>
+      <button class="btn btn-primary" type="button" id="pc-confirm" onclick="pcConfirm()">Send Bill to Cashier</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CASHIER: NEW REQUESTS ════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-cs-alerts">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">New bill to collect</div>
+        <div class="modal-subtitle">The patient is coming to the cashier. The bill also stays in the payment queue.</div>
+      </div>
+      <button class="modal-close" type="button" onclick="csCloseAlerts()" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" id="cs-alerts-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" type="button" onclick="csCloseAlerts()">OK</button>
+    </div>
+  </div>
+</div>

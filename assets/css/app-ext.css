@@ -119,6 +119,7 @@ td .visit-id { white-space: nowrap; }
 .cl-mode.correct { background: var(--amber-bg); border-color: #FCD34D; color: #78350F; }
 .cl-mode.read { background: var(--canvas); }
 .cl-mode .btn { margin-left: auto; }
+.cl-quick { display: flex; justify-content: flex-end; gap: 8px; margin: -4px 0 14px; }
 .cl-bp { display: flex; align-items: center; gap: 6px; }
 .cl-bp input { min-width: 0; }
 .cl-note { font-size: 11px; color: var(--text-3); margin-top: 6px; }

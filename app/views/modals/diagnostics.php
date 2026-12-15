@@ -75,8 +75,8 @@
   <div class="modal">
     <div class="modal-header">
       <div>
-        <div class="modal-title">Check in and charge</div>
-        <div class="modal-subtitle">The test can go ahead whether or not the patient has paid.</div>
+        <div class="modal-title">Check in</div>
+        <div class="modal-subtitle">The patient is here for the test. It shows in Diagnosis Report once it is paid for.</div>
       </div>
       <button class="modal-close" type="button" onclick="closeModal('modal-diag-checkin')" aria-label="Close">&times;</button>
     </div>
@@ -86,19 +86,19 @@
       <div class="form-group" style="margin-top:14px">
         <label class="form-label">Charge <span class="required">*</span></label>
         <div class="radio-group">
-          <label class="radio-card"><input type="radio" name="diag-checkin-mode" value="bill" onchange="diagCheckInModeChanged()"><div><div class="radio-card-label">Raise the bill</div><div class="radio-card-sub"><span id="diag-checkin-amount"></span></div></div></label>
+          <label class="radio-card"><input type="radio" name="diag-checkin-mode" value="bill" onchange="diagCheckInModeChanged()"><div><div class="radio-card-label">Charge the test</div><div class="radio-card-sub"><span id="diag-checkin-amount"></span></div></div></label>
           <label class="radio-card"><input type="radio" name="diag-checkin-mode" value="no_charge" onchange="diagCheckInModeChanged()"><div><div class="radio-card-label">No charge</div><div class="radio-card-sub">An administrator must agree</div></div></label>
         </div>
       </div>
 
-      <div class="alert alert-info" id="diag-checkin-bill-note">The bill goes to the cashier. The patient may pay before or after the test.</div>
+      <div class="alert alert-info" id="diag-checkin-bill-note">The bill is at the cashier. The patient pays before the test.</div>
 
       <div id="diag-checkin-nocharge" style="display:none">
         <div class="form-group" data-field="no_charge_reason">
           <label class="form-label" for="diag-checkin-reason">Why is it not charged? <span class="required">*</span></label>
           <select class="form-select" id="diag-checkin-reason"></select>
         </div>
-        <div class="alert alert-warning">The test still goes ahead. The request waits in Approvals, and if it is refused the bill stands at the list price.</div>
+        <div class="alert alert-warning">The request waits in Approvals. The test goes ahead once it is approved; if it is refused the bill stands at the list price.</div>
         <div class="form-group" id="diag-checkin-docs"></div>
       </div>
 

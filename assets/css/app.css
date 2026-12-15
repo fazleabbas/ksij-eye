@@ -1336,7 +1336,7 @@ tbody tr:hover { background: #F8FAFB; }
 .hidden { display: none !important; }
 
 /* ─── CASHIER MODULE ──────────────────────────────────────────────────── */
-.pay-queue-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 16px 28px 0; }
+.pay-queue-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; padding: 16px 28px 0; }
 .pay-queue-card {
   background: white; border: 2px solid var(--border); border-radius: var(--radius);
   padding: 14px 16px; cursor: pointer; transition: all .15s; text-align: center;

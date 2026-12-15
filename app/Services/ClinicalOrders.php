@@ -514,7 +514,7 @@ final class ClinicalOrders
         }
     }
 
-    /** Numbers the drafts and books each investigation at the diagnostic desk, unbilled. Returns how many were sent. */
+    /** Numbers the drafts and books each investigation, which sends its bill to the cashier. Returns how many were sent. */
     public static function submitInvestigations(int $recordId, int $userId, string $source = 'ophthalmology'): int
     {
         $column = self::INVESTIGATION_RECORD[$source];

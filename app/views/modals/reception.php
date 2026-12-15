@@ -257,6 +257,7 @@
       <span class="text-xs text-muted" id="pv-meta"></span>
       <div class="flex-gap">
         <button class="btn btn-secondary" type="button" id="pv-fileno-btn" onclick="ptOpenFileNumber()">Correct file number</button>
+        <button class="btn btn-secondary" type="button" id="pv-card-btn" onclick="pcOpen('lost_card', PAT_UI.record.patient)">Lost Card</button>
         <button class="btn btn-secondary" type="button" id="pv-edit-btn" onclick="ptOpenEdit()">Edit Details</button>
         <button class="btn btn-primary" type="button" id="pv-visit-btn" onclick="vsOpenNewVisit(PAT_UI.record ? PAT_UI.record.patient : null)">New Visit</button>
       </div>

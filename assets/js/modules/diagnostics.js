@@ -1,9 +1,9 @@
 'use strict';
 // ─── DIAGNOSTICS ──────────────────────────────────────────────────────────
-// Booking desk, reporting queue and history. A booking carries no charge:
-// the bill is raised when the patient arrives, and the report is written only once
-// the test is paid for (or approved as "No charge"). Cancellations and "no charge"
-// are decided in Approvals.
+// Booking desk, reporting queue and history. Booking a test sends its bill to the
+// cashier; the test shows in the reporting queue once it is paid for (or approved as
+// "No charge"), emergencies straight away. Cancellations and "no charge" are decided
+// in Approvals.
 
 const DIAG = {
   options: null,
@@ -141,7 +141,7 @@ function diagRenderBookings() {
     <td>${diagStatusBadge(b.status)}</td>
     <td>
       <div class="row-actions">
-        ${b.status === 'scheduled' && KSI.can('diagnostics.booking.checkin')
+        ${(b.status === 'scheduled' || (b.status === 'arrived' && !b.bill)) && KSI.can('diagnostics.booking.checkin')
           ? `<button class="action-btn action-status" onclick="diagOpenCheckIn(${b.id})">Check in</button>` : ''}
         ${['scheduled', 'arrived'].includes(b.status) && KSI.can('diagnostics.booking.manage')
           ? `<button class="action-btn action-edit" onclick="diagOpenEdit(${b.id})">Edit</button>` : ''}
@@ -435,8 +435,8 @@ async function diagSubmitCheckIn(button) {
       const failed = booking.no_charge_approval_id ? await uiDocsUpload('diag-checkin-doc', booking.no_charge_approval_id) : 0;
       closeModal('modal-diag-checkin');
       showToast('Checked in', (noCharge
-        ? 'The test can go ahead. The no-charge request is waiting for an administrator.'
-        : 'The bill has been raised and is waiting at the cashier.')
+        ? 'The no-charge request is waiting for an administrator. The test goes ahead once it is approved.'
+        : diagPaymentNote(booking) ? 'The bill is waiting at the cashier.' : 'The test is ready in Diagnosis Report.')
         + (failed ? ` ${failed} document(s) could not be attached.` : ''), failed ? 'error' : 'success');
       await diagLoadBookings();
     } catch (error) {
@@ -502,7 +502,7 @@ function diagRenderQueue() {
   if (!body) return;
   if (count) count.textContent = `${DIAG.queue.length} waiting`;
   if (!DIAG.queue.length) {
-    body.innerHTML = '<div class="muted-note" style="padding:24px;text-align:center">No tests are waiting for a report.</div>';
+    body.innerHTML = '<div class="muted-note" style="padding:24px;text-align:center">No paid tests are waiting for a report.</div>';
     return;
   }
   body.innerHTML = DIAG.queue.map(b => `
@@ -520,8 +520,8 @@ function diagRenderQueue() {
 /** Why a report cannot be written yet (null when the test is paid for or approved as No charge). */
 function diagPaymentNote(booking) {
   const status = booking.bill?.status;
-  if (['paid', 'exempted'].includes(status)) return null;
-  if (!booking.bill) return { short: 'Not checked in — not paid', long: 'The patient has not been checked in. Check them in at the Diagnostic Booking desk and take payment at the cashier; the report can be written once the test is paid for.' };
+  if (['paid', 'exempted'].includes(status) || (booking.bill && booking.is_emergency)) return null;
+  if (!booking.bill) return { short: 'No bill yet', long: 'This test has no bill. Check the patient in at Diagnostic Booking to raise it; the report can be written once it is paid for.' };
   if (status === 'discount_requested') return { short: 'No charge — waiting for approval', long: 'The "No charge" request is waiting for approval. The report can be written once it is approved.' };
   return { short: 'Waiting for payment', long: `Bill ${booking.bill.bill_no || ''} is not paid yet. The patient pays at the cashier before the report is written.` };
 }
@@ -548,7 +548,7 @@ function diagRenderReportPanel() {
   if (!b) {
     panel.innerHTML = `<div class="cl-queue-empty">
       <div style="font-size:13px;font-weight:600">Select a test to write its report</div>
-      <div class="muted-note">The queue on the left holds every test that has not been reported.</div>
+      <div class="muted-note">The queue on the left holds every paid test that has not been reported. Unpaid tests are on Diagnostic Booking.</div>
     </div>`;
     return;
   }

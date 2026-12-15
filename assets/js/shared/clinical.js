@@ -1103,7 +1103,7 @@ class ClinicalStage {
     form.style.display = '';
     this.el('emg-bar').style.display = ws.visit.is_emergency ? '' : 'none';
     this.el('banner').innerHTML = clBanner(ws.visit);
-    this.el('mode').innerHTML = this.modeStrip(ws);
+    this.el('mode').innerHTML = this.modeStrip(ws) + this.quickActions();
     KSI.clearFieldErrors(form);
     this.cfg.render(ws, CL_OPTIONS.data);
     clApplyMode(form, ws.mode);
@@ -1148,6 +1148,18 @@ class ClinicalStage {
         <button type="button" class="btn btn-primary btn-sm" onclick="${g}.start()">See this patient</button></div>`;
     }
     return `<div class="cl-mode read"><span>Read only.</span></div>`;
+  }
+
+  /** Buttons that do something for the patient without touching the record, so they also work when it is read only. */
+  quickActions() {
+    if (this.stage === 'triage' || !KSI.can('clinical.medical_history')) return '';
+    return `<div class="cl-quick"><button type="button" class="btn btn-secondary btn-sm" onclick="${this.cfg.global}.medicalHistory()">Medical History</button></div>`;
+  }
+
+  /** The patient asks for a written medical history: confirm, then its bill pops up at the cashier. */
+  medicalHistory() {
+    const visit = this.state.ws?.visit;
+    if (visit) pcOpen('medical_history', visit.patient, visit.id);
   }
 
   actionsHtml(ws) {

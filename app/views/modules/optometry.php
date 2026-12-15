@@ -140,7 +140,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto" id="op-inv-add" onclick="OPTO_FORM.addInvestigation()">Add investigation</button>
               </div>
               <div data-collect="skip" data-field="investigations" id="op-inv"></div>
-              <div class="cl-note">Booked at Diagnostics when you complete; the patient pays when they check in there.</div>
+              <div class="cl-note">Each investigation is booked and its bill sent to the cashier when you complete. It is done once paid; emergencies go ahead before payment.</div>
             </div>
 
 <?php $clPrefix = 'op'; require __DIR__ . '/partials/clinical-followup.php'; ?>

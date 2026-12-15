@@ -7,6 +7,7 @@ const CASH_UI = { queuePage: 1, historyPage: 1, perPage: 25, historyTab: 'paid',
 const CASH_QUEUE_CARDS = [
   ['', 'All Waiting', 'var(--amber)'], ['consultation', 'Consultation', 'var(--blue)'], ['investigation', 'Investigation', 'var(--teal)'],
   ['optical', 'Optical', 'var(--purple)'], ['surgery', 'Surgery', 'var(--red)'], ['pharmacy', 'Pharmacy', 'var(--green)'],
+  ['other', 'Other', 'var(--navy)'],
 ];
 
 // ════════════════════════════════════════════════════════════════════════
@@ -16,6 +17,7 @@ function csRenderPayments() {
   CASH_UI.queuePage = 1;
   document.getElementById('cs-fast-track-btn').style.display = KSI.can('payments.fast_track') ? '' : 'none';
   csLoadQueue();
+  csWatchNewBills();
 }
 
 const csFilterChanged = uiDebounce(() => {
@@ -39,8 +41,10 @@ function csQueueActions(bill) {
   return `<div class="muted-note" style="white-space:nowrap">${waiting}</div>${review}`;
 }
 
-async function csLoadQueue(announce = false) {
-  uiTableMessage('cs-tbody', 10, 'Loading payment queue…');
+async function csLoadQueue(announce = false, background = false) {
+  // Only the latest request fills the table: a slow earlier one must not undo a newer search.
+  const request = CASH_UI.queueRequest = (CASH_UI.queueRequest || 0) + 1;
+  if (!background) uiTableMessage('cs-tbody', 10, 'Loading payment queue…');
   try {
     const data = await KSI.get('bills', {
       search: document.getElementById('cs-search').value.trim(),
@@ -50,7 +54,8 @@ async function csLoadQueue(announce = false) {
       to: document.getElementById('cs-to').value,
       page: CASH_UI.queuePage,
       per_page: CASH_UI.perPage,
-    });
+    }, { trackActivity: !background });
+    if (request !== CASH_UI.queueRequest) return;
     const activeType = document.getElementById('cs-filter-type').value;
     document.getElementById('cs-queue-cards').innerHTML = CASH_QUEUE_CARDS.map(([type, label, color]) => `
       <div class="pay-queue-card${activeType === type ? ' active' : ''}" onclick="csSetQueueType('${type}')">
@@ -79,8 +84,128 @@ async function csLoadQueue(announce = false) {
     uiPagination('cs-pagination', data.page, data.per_page, data.total, page => { CASH_UI.queuePage = page; csLoadQueue(); });
     if (announce) showToast('Queue refreshed', `${data.counts.all} bill${data.counts.all === 1 ? '' : 's'} waiting`, 'info');
   } catch (error) {
-    uiTableMessage('cs-tbody', 10, error.message);
+    if (!background && request === CASH_UI.queueRequest) uiTableMessage('cs-tbody', 10, error.message);
   }
+}
+
+// ── New bills ──
+// While the payment screen is open, bills raised elsewhere (a doctor's investigations, the
+// pharmacy…) join the queue by themselves; Medical History and lost card bills also pop up.
+// The last bill seen is remembered on this computer (its number only, no patient details), so
+// what was raised while the cashier was on another screen still pops up when they come back.
+const CASH_WATCH = { timer: null, busy: false, alerts: [] };
+const CASH_SEEN_KEY = 'ksi.cashier.lastBill';
+
+function csPaymentsOpen() {
+  return !document.getElementById('module-cashier-payments').classList.contains('hidden');
+}
+
+function csWatchNewBills() {
+  clearInterval(CASH_WATCH.timer);
+  CASH_WATCH.timer = setInterval(() => {
+    if (csPaymentsOpen()) csCheckNewBills();
+    else clearInterval(CASH_WATCH.timer);
+  }, 10000);
+  csCheckNewBills(true);
+}
+
+async function csCheckNewBills(opening = false) {
+  if (CASH_WATCH.busy) return;
+  CASH_WATCH.busy = true;
+  try {
+    const data = await KSI.get('bills/new', { after: localStorage.getItem(CASH_SEEN_KEY) || '' }, { trackActivity: false });
+    localStorage.setItem(CASH_SEEN_KEY, String(data.latest_id));
+    CASH_WATCH.alerts.push(...data.alerts);
+    if (data.waiting && !opening) {
+      csLoadQueue(false, true);
+      if (data.waiting > data.alerts.length) {
+        const others = data.waiting - data.alerts.length;
+        showToast('New in the payment queue', `${others} bill${others === 1 ? '' : 's'} waiting for payment`, 'info');
+      }
+    }
+    csShowAlerts();
+  } catch {
+    // tried again at the next check
+  } finally {
+    CASH_WATCH.busy = false;
+  }
+}
+
+/** Never on top of a payment being taken: it waits until the open window is closed. */
+function csShowAlerts() {
+  if (!CASH_WATCH.alerts.length || !csPaymentsOpen()) return;
+  if (document.querySelector('.modal-overlay.open:not(#modal-cs-alerts)')) return;
+  document.getElementById('cs-alerts-body').innerHTML = CASH_WATCH.alerts.map(bill => `
+    <div class="cl-note" style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+      <div style="flex:1">
+        <div><strong>${KSI.esc(bill.description)}</strong> · TZS ${KSI.fmtMoney(bill.net_amount)}</div>
+        <div>${KSI.esc(bill.patient.full_name)} · ${KSI.esc(bill.patient.reg_no)}</div>
+        <div class="muted-note">${KSI.esc(bill.bill_no)} · from ${KSI.esc(bill.created_by)} · ${KSI.fmtDateTime(bill.created_at)}</div>
+      </div>
+      ${KSI.can('payments.process') ? `<button class="btn btn-secondary btn-sm" type="button" onclick="csOpenAlert(${bill.id})">Take payment</button>` : ''}
+    </div>`).join('');
+  openModal('modal-cs-alerts');
+}
+
+function csCloseAlerts() {
+  CASH_WATCH.alerts = [];
+  closeModal('modal-cs-alerts');
+}
+
+/** The others, if any, are shown again once this payment window is closed. */
+function csOpenAlert(billId) {
+  CASH_WATCH.alerts = CASH_WATCH.alerts.filter(bill => bill.id !== billId);
+  closeModal('modal-cs-alerts');
+  csOpenPayment(billId);
+}
+
+// ── Fixed charges: Medical History (doctors' pages) and lost card (Reception) ──
+const PATIENT_CHARGES = {
+  medical_history: {
+    path: 'medical-history-charge', title: 'Medical History report',
+    text: 'The patient has asked for a written report of their medical history.',
+  },
+  lost_card: { path: 'lost-card-charge', title: 'Lost patient card', text: 'The patient has lost their card and needs a new one.' },
+};
+let PC_CURRENT = null;
+
+async function pcOpen(kind, patient, visitId = null) {
+  const charge = PATIENT_CHARGES[kind];
+  PC_CURRENT = { kind, patient, visitId };
+  const confirmButton = document.getElementById('pc-confirm');
+  const body = document.getElementById('pc-body');
+  confirmButton.disabled = true;
+  document.getElementById('pc-title').textContent = charge.title;
+  document.getElementById('pc-subtitle').textContent = `${patient.full_name} · ${patient.reg_no}`;
+  body.innerHTML = '<div class="muted-note">Loading…</div>';
+  openModal('modal-patient-charge');
+  try {
+    const { charge: quote } = await KSI.get(`patients/${patient.id}/${charge.path}`);
+    if (quote.unpaid_bill) {
+      body.innerHTML = `<div class="alert alert-warning"><div>Bill <strong>${KSI.esc(quote.unpaid_bill)}</strong> for this is already waiting at the cashier. There is nothing more to send.</div></div>`;
+      return;
+    }
+    body.innerHTML = `<div>${charge.text}</div>
+      <div style="margin:12px 0">A bill of <strong>TZS ${KSI.fmtMoney(quote.amount)}</strong> will be sent to the cashier.</div>
+      ${quote.last ? `<div class="alert alert-info"><div>The last one for this patient was on ${KSI.fmtDateTime(quote.last.created_at)} (${KSI.esc(quote.last.bill_no)}, ${KSI.esc(uiLabel('billStatus', quote.last.status).toLowerCase())}).</div></div>` : ''}`;
+    confirmButton.disabled = false;
+  } catch (error) {
+    body.innerHTML = `<div class="alert alert-warning"><div>${KSI.esc(error.message)}</div></div>`;
+  }
+}
+
+async function pcConfirm() {
+  const { kind, patient, visitId } = PC_CURRENT;
+  await admBusy(document.getElementById('pc-confirm'), async () => {
+    try {
+      const { bill } = await KSI.post(`patients/${patient.id}/${PATIENT_CHARGES[kind].path}`, { visit_id: visitId });
+      closeModal('modal-patient-charge');
+      showToast('Bill sent to the cashier', `${KSI.esc(patient.full_name)} · ${KSI.esc(bill.bill_no)} · TZS ${KSI.fmtMoney(bill.amount)}`, 'success');
+      if (kind === 'lost_card') ptOpenPatient(patient.id, 'bills');
+    } catch (error) {
+      showToast('Bill not sent', error.message, 'error');
+    }
+  });
 }
 
 // ── Fast track a visit ──
