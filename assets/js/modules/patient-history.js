@@ -45,5 +45,5 @@ async function histTab(tab) {
   }
   if (!PHIST.history || PHIST.tab !== tab) return;
   body.innerHTML = tab === 'orders' ? clOrdersHtml(PHIST.history) : tab === 'medicines' ? clMedicinesHtml(PHIST.history)
-    : clTreatmentsHtml(PHIST.history) + clVitalsHtml(PHIST.history) + clHistoryHtml(PHIST.history);
+    : clTreatmentsHtml(PHIST.history) + clNursingHtml(PHIST.history) + clVitalsHtml(PHIST.history) + clHistoryHtml(PHIST.history);
 }

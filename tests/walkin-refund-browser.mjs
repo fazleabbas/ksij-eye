@@ -42,6 +42,7 @@ check('and nothing is selected', await evaluate(`document.getElementById('nr-sel
 
 // A number that matches nothing: said so, the lookup stays open.
 await findBy(`EXT-NOPE-${run}`);
+await waitUntil(`document.getElementById('nr-form').innerText.includes('No walk-in bill or receipt')`, 10000, 'the lookup to answer').catch(() => {});
 check('an unknown number is reported beside the box', /No walk-in bill or receipt with that number/.test(await fieldError()), await fieldError());
 check('and the lookup stays open', await evaluate(`document.getElementById('nr-picker').style.display !== 'none'`));
 

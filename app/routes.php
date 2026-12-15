@@ -9,6 +9,7 @@ use App\Controllers\CatalogueController;
 use App\Controllers\DashboardController;
 use App\Controllers\ClinicalController;
 use App\Controllers\DiagnosticController;
+use App\Controllers\NursingController;
 use App\Controllers\OphthalmologyController;
 use App\Controllers\OpticalController;
 use App\Controllers\OptometryController;
@@ -160,6 +161,15 @@ return static function (Router $r): void {
     // The issuing doctor may change an issued prescription for a while (theatre prescriptions excluded for now)
     $r->add('PUT', '/optometry/visits/{id}/prescription',     [OptometryController::class, 'amendPrescription'], 'optometry.record');
     $r->add('PUT', '/ophthalmology/visits/{id}/prescription', [OphthalmologyController::class, 'amendPrescription'], 'ophthalmology.record');
+
+    // The consultation stays open while Optometry measures; the patient comes back to the doctor
+    $r->add('POST', '/ophthalmology/visits/{id}/biometry', [OphthalmologyController::class, 'sendForBiometry'], 'ophthalmology.record');
+
+    // Nursing Interaction
+    $r->add('GET',  '/nursing/patients',          [NursingController::class, 'today'],   'nursing.view', touch: false);
+    $r->add('GET',  '/nursing/patients/{id}',     [NursingController::class, 'patient'], 'nursing.view');
+    $r->add('POST', '/nursing/interactions',      [NursingController::class, 'store'],   'nursing.record');
+    $r->add('PUT',  '/nursing/interactions/{id}', [NursingController::class, 'update'],  'nursing.record');
 
     // Follow-ups booked by clinicians, listed at reception
     $r->add('GET',  '/follow-ups',             [ClinicalController::class, 'followUps'],      'visits.followups.view');

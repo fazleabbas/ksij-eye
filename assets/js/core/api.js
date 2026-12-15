@@ -27,6 +27,7 @@ const KSI = (() => {
     'triage': ['triage.view'],
     'optometry': ['optometry.view'],
     'ophthalmology': ['ophthalmology.view'],
+    'nursing': ['nursing.view'],
     'patient-history': ['ophthalmology.view', 'optometry.view', 'triage.view'],
     'theatre-booking': ['theatre.booking.view'],
     'theatre-preop': ['theatre.preop.view'],

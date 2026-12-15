@@ -16,6 +16,7 @@ use App\Services\ClinicalOrders;
 use App\Services\ClinicalService;
 use App\Core\FileStore;
 use App\Core\Http\Response;
+use App\Services\NursingService;
 use App\Services\PatientRecordService;
 use App\Services\PatientService;
 
@@ -142,6 +143,7 @@ final class ClinicalController
             'treatments' => PatientRecordService::treatments($patientId, $canSee),
             'vitals' => PatientRecordService::vitals($patientId),
             'prescriptions' => PatientRecordService::prescriptions($patientId),
+            'nursing' => NursingService::forPatient($patientId),
             'diagnostics' => PatientRecordService::diagnostics($patientId),
             'theatre' => PatientRecordService::theatre($patientId, $canSee),
             'medicines' => PatientRecordService::medicines($patientId),

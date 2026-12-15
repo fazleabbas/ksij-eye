@@ -79,7 +79,8 @@ final class ClinicalService
                       ORDER BY h.changed_at DESC, h.id DESC LIMIT 1) AS queued_note,
                     EXISTS (SELECT 1 FROM triage_assessments t WHERE t.visit_id = v.id AND t.status = 'completed') AS triaged,
                     EXISTS (SELECT 1 FROM optometry_assessments o WHERE o.visit_id = v.id AND o.status = 'completed') AS optometry_done,
-                    EXISTS (SELECT 1 FROM ophthalmology_consultations c WHERE c.visit_id = v.id AND c.status = 'completed' AND c.refer_optometry = 1) AS doctor_referred
+                    EXISTS (SELECT 1 FROM ophthalmology_consultations c WHERE c.visit_id = v.id AND c.status = 'completed' AND c.refer_optometry = 1) AS doctor_referred,
+                    EXISTS (SELECT 1 FROM ophthalmology_consultations c WHERE c.visit_id = v.id AND c.refer_biometry = 1) AS for_biometry
                FROM visits v
                JOIN patients p ON p.id = v.patient_id
                LEFT JOIN users au ON au.id = v.attending_user_id
@@ -94,7 +95,7 @@ final class ClinicalService
             $source = 'Reception';
             if ($stage === 'ophthalmology' && str_starts_with((string) $r['queued_note'], InvestigationReview::NOTE_PREFIX)) {
                 $source = 'Investigation';
-            } elseif ($stage === 'optometry' && (int) $r['doctor_referred'] === 1) {
+            } elseif ($stage === 'optometry' && ((int) $r['doctor_referred'] === 1 || (int) $r['for_biometry'] === 1)) {
                 $source = 'Doctor';
             } elseif ($stage === 'ophthalmology' && (int) $r['optometry_done'] === 1) {
                 $source = 'Optometry';
@@ -118,6 +119,8 @@ final class ClinicalService
                 'is_mine' => $r['attending_user_id'] !== null && (int) $r['attending_user_id'] === $ctx->userId,
                 'has_draft' => $r['record_status'] === 'draft',
                 'source' => $source,
+                // Why the doctor sent the patient to Optometry.
+                'purpose' => (int) $r['for_biometry'] === 1 ? 'biometry' : ((int) $r['doctor_referred'] === 1 ? 'spectacles' : null),
                 // In the doctor's queue: with Optometry now (waiting there or being seen).
                 'at_optometry' => $withOptometry && ($r['status'] === 'waiting_optometry' || ($r['status'] === 'in_progress' && $r['clinical_stage'] === 'optometry')),
                 'patient' => PatientService::clinicalBrief($r),
@@ -136,6 +139,18 @@ final class ClinicalService
         ];
     }
 
+    /** How many patients this clinician has completed at a stage: today, this month and altogether. */
+    public static function attended(string $stage, int $userId): array
+    {
+        $table = self::STAGES[$stage]['table'];
+        $row = Database::one(
+            "SELECT COUNT(*) AS total, COALESCE(SUM(completed_at >= :today), 0) AS today, COALESCE(SUM(completed_at >= :month), 0) AS month
+               FROM $table WHERE completed_by = :u AND completed_at IS NOT NULL",
+            ['today' => Format::localTodayUtcStart(), 'month' => Format::localDateToUtc(substr(Format::localToday(), 0, 7) . '-01'), 'u' => $userId]
+        );
+        return array_map('intval', $row);
+    }
+
     // ─── Attending ───────────────────────────────────────────────────────
 
     public static function lockVisit(int $visitId): array
@@ -152,6 +167,10 @@ final class ClinicalService
     {
         $def = self::STAGES[$stage];
         $visit = self::lockVisit($visitId);
+        if ($stage === 'ophthalmology') {
+            // With the doctor again, measured or not (a refused claim rolls this back).
+            \App\Controllers\OphthalmologyController::endBiometry($visitId);
+        }
 
         if (in_array($visit['status'], $def['waiting'], true)) {
             Database::execute(

@@ -640,7 +640,7 @@ function clOphthalmologyReadout(c) {
     (f.eye === 'both' ? ['right', 'left'] : [f.eye]).forEach(eye => abnormal[eye].push(f.label));
   });
   return `<div class="triage-readout">
-    <div class="triage-readout-title">Ophthalmology — ${KSI.esc(c.completed_by || '')} · ${KSI.fmtDateTime(c.completed_at)}</div>${clReopenedNote(c)}
+    <div class="triage-readout-title">Ophthalmology — ${c.completed_at ? `${KSI.esc(c.completed_by || '')} · ${KSI.fmtDateTime(c.completed_at)}` : `${KSI.esc(c.created_by || '')} · not finished yet`}</div>${clReopenedNote(c)}
     ${c.clinical_history ? `<div class="hist-field"><div class="hist-field-lbl">Clinical history</div><div class="hist-field-val">${KSI.esc(c.clinical_history)}</div></div>` : ''}
     ${clDxText(c.diagnoses, { provisional: c.provisional_dx_notes, final: c.final_dx_notes })}
     ${abnormal.right.length || abnormal.left.length ? `<div class="hist-field"><div class="hist-field-lbl">Abnormal findings</div><div class="hist-field-val">Right: ${KSI.esc(abnormal.right.join(', ') || '—')}<br>Left: ${KSI.esc(abnormal.left.join(', ') || '—')}</div></div>` : ''}
@@ -828,7 +828,7 @@ function clBoxTab(id, tab) {
   document.querySelectorAll(`#${id} .ophtho-right-tab`).forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
   if (!box.data) return;
   document.getElementById(`${id}-body`).innerHTML = {
-    summary: () => clTreatmentsHtml(box.data) + clVitalsHtml(box.data),
+    summary: () => clTreatmentsHtml(box.data) + clNursingHtml(box.data) + clVitalsHtml(box.data),
     visits: () => clHistoryHtml(box.data),
     orders: () => clOrdersHtml(box.data),
     medicines: () => clMedicinesHtml(box.data),
@@ -842,6 +842,19 @@ function clHistoryBoxHide(id) {
   el.classList.add('hidden');
   el.parentElement.classList.remove('with-history');
   el.innerHTML = '';
+}
+
+const CL_NURSING_FIELDS = [['irrigation', 'Irrigation'], ['subconjunctival', 'Subconjunctival Injection'], ['im_medication', 'IM Medication']];
+
+function clNursingEntry(e, action = '') {
+  return `<div class="cl-treat-row"><div><strong>${KSI.fmtDateTime(e.created_at)}</strong> · ${KSI.esc(e.created_by)}${e.visit_no ? ` · ${KSI.esc(e.visit_no)}` : ''}${e.updated_at ? ' · corrected' : ''} ${action}</div>
+    ${CL_NURSING_FIELDS.filter(([field]) => e[field]).map(([field, label]) => `<div class="hist-field" style="margin-top:4px"><div class="hist-field-lbl">${label}</div><div class="hist-field-val" style="white-space:pre-wrap">${KSI.esc(e[field])}</div></div>`).join('')}</div>`;
+}
+
+/** What the nurses did (Nursing Interaction); nothing when there is none. */
+function clNursingHtml(data) {
+  const entries = data?.nursing || [];
+  return entries.length ? `<div class="triage-readout cl-nursing"><div class="triage-readout-title">Nursing interactions</div>${entries.map(e => clNursingEntry(e)).join('')}</div>` : '';
 }
 
 /** Tests done in a visit, under its clinical records. */
@@ -1144,6 +1157,7 @@ class ClinicalStage {
         return this.loadQueue(background);
       }
       this.state.today = data.today || this.state.today;
+      this.renderAttended(data.attended);
       // Patients who joined since the last refresh are announced and highlighted.
       const waitingIds = data.queue.filter(i => !i.at_optometry && !i.attending).map(i => i.visit_id);
       const arrived = background && this.state.waitingIds
@@ -1188,7 +1202,8 @@ class ClinicalStage {
       ? `<div class="cl-attending${item.is_mine ? ' mine' : ''}">${item.is_mine ? 'You are seeing this patient' : `With ${KSI.esc(item.attending.name)}`}${item.at_optometry ? ' at Optometry' : ''}</div>` : '';
     const source = item.at_optometry
       ? `<span class="oq-source at-optometry">${item.attending ? 'Being seen at Optometry' : 'Waiting at Optometry'}</span>`
-      : `<span class="oq-source ${KSI.esc(item.source.toLowerCase())}">From ${KSI.esc(item.source)}</span>`;
+      : `<span class="oq-source ${KSI.esc(item.source.toLowerCase())}">From ${KSI.esc(item.source)}</span>`
+        + (this.stage === 'optometry' && item.purpose ? `<span class="oq-source purpose-${item.purpose}">${item.purpose === 'biometry' ? 'Biometry' : 'Spectacles'}</span>` : '');
     return `<div class="${classes.join(' ')}" data-visit="${item.visit_id}" onclick="${this.cfg.global}.select(${item.visit_id})">
       ${badge}
       <div class="tq-card-name">${KSI.esc(item.patient.full_name)}${uiGlaucomaTag(item.patient)}</div>
@@ -1200,6 +1215,16 @@ class ClinicalStage {
       </div>
       ${attending}
     </div>`;
+  }
+
+  /** How many patients this clinician has completed here. */
+  renderAttended(counts) {
+    const el = this.el('q-attended');
+    el.style.display = counts ? '' : 'none';
+    if (counts) {
+      el.innerHTML = `<span>Completed by me:</span><span>Today <strong>${counts.today}</strong></span><span>This month <strong>${counts.month}</strong></span>
+        <span>Total <strong>${counts.total.toLocaleString('en-US')}</strong></span>`;
+    }
   }
 
   async loadRecent() {
@@ -1305,8 +1330,34 @@ class ClinicalStage {
 
   /** Buttons that do something for the patient without touching the record, so they also work when it is read only. */
   quickActions() {
-    if (this.stage === 'triage' || !KSI.can('clinical.medical_history')) return '';
-    return `<div class="cl-quick"><button type="button" class="btn btn-secondary btn-sm" onclick="${this.cfg.global}.medicalHistory()">Medical History</button></div>`;
+    if (this.stage === 'triage') return '';
+    const buttons = [
+      KSI.can('clinical.medical_history') ? `<button type="button" class="btn btn-secondary btn-sm" onclick="${this.cfg.global}.medicalHistory()">Medical History</button>` : '',
+      this.stage === 'ophthalmology' && this.state.ws?.mode === 'edit'
+        ? `<button type="button" class="btn btn-secondary btn-sm" id="oph-biometry-btn" onclick="${this.cfg.global}.sendForBiometry(this)">Send to Optometry for Biometry</button>` : '',
+    ].join('');
+    return buttons ? `<div class="cl-quick">${buttons}</div>` : '';
+  }
+
+  /** Doctor: keep the consultation as a draft and send the patient to be measured; they come back here. */
+  async sendForBiometry(button) {
+    const ws = this.state.ws;
+    if (!ws || !confirm(`Send ${ws.visit.patient.full_name} to Optometry for Biometry?\n\nYour consultation is saved as a draft, and the patient comes back to the doctor when the measurements are done.`)) return;
+    const form = this.el('form');
+    KSI.clearFieldErrors(form);
+    await admBusy(button, async () => {
+      try {
+        const saved = await KSI.put(`${this.stage}/visits/${ws.visit.id}`, { ...this.cfg.collect(form, ws), row_version: ws.record?.row_version ?? null });
+        ws.record = saved.record;   // if sending fails, the next try saves over this draft
+        this.state.dirty = false;
+        await KSI.post(`${this.stage}/visits/${ws.visit.id}/biometry`, {});
+        showToast('Sent to Optometry for Biometry', `${KSI.esc(ws.visit.patient.full_name)} · Visit ${KSI.esc(ws.visit.visit_no)}`, 'success');
+        this.clear();
+      } catch (error) {
+        KSI.reportError(error, form, 'Not sent');
+      }
+    });
+    if (this.state.view === 'queue') this.loadQueue(true);
   }
 
   /** The patient asks for a written medical history: confirm, then its bill pops up at the cashier. */

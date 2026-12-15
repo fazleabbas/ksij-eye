@@ -7,6 +7,7 @@ use App\Core\AuthContext;
 use App\Core\Crypto;
 use App\Core\Database;
 use App\Core\Format;
+use App\Core\Http\Request;
 use App\Services\ClinicalCatalog;
 use App\Services\ClinicalInput;
 use App\Services\ClinicalOrders;
@@ -24,6 +25,15 @@ final class OptometryController extends ClinicalStageController
         // Paediatric VA: free text beside the standard VA list (Fix & follow, CSM, Teller …).
         'paed_va_right' => 40, 'paed_va_left' => 40,
     ];
+
+    /** The visit being completed is here for biometry only: no refraction or diagnosis is asked for. */
+    private bool $forBiometry = false;
+
+    public function complete(Request $request, array $params): array
+    {
+        $this->forBiometry = self::sentForBiometry((int) $params['id']);
+        return parent::complete($request, $params);
+    }
 
     protected function validate(ClinicalInput $in, bool $complete, AuthContext $ctx): array
     {
@@ -69,7 +79,12 @@ final class OptometryController extends ClinicalStageController
             $d['extra_rx'][] = $set;
         }
 
-        if ($complete) {
+        if ($complete && $this->forBiometry) {
+            $measured = array_filter([...array_values($d['biometry']['right']), ...array_values($d['biometry']['left'])], static fn (mixed $v) => $v !== null);
+            if (!$measured && !$in->hasError('biometry.right.axial_length')) {
+                $in->error('biometry.right.axial_length', 'The doctor sent this patient for biometry. Record the measurements.');
+            }
+        } elseif ($complete) {
             if (!$d['provisional_icd_ids'] && !$in->hasError('provisional_icd_ids')) {
                 $in->error('provisional_icd_ids', 'Choose at least one provisional diagnosis.');
             }
@@ -213,6 +228,11 @@ final class OptometryController extends ClinicalStageController
         $extra = $parts ? ' (' . implode(', ', $parts) . ')' : '';
         // The patient may go to and fro between the doctor and Optometry as often as needed: a
         // referral back reopens the doctor's completed consultation to continue in.
+        if (self::sentForBiometry((int) $visit['id'])) {
+            // The doctor's consultation is waiting, still open, for the measurements.
+            OphthalmologyController::endBiometry((int) $visit['id']);
+            return ['waiting_ophthalmology', "Biometry done — back to the doctor$extra"];
+        }
         $fromDoctor = self::doctorReferred((int) $visit['id']);
         if ($data['refer_ophthalmology']) {
             $reopened = OphthalmologyController::reopenForOptometry((int) $visit['id'], $ctx->userId);
@@ -275,8 +295,19 @@ final class OptometryController extends ClinicalStageController
         return [
             'triage' => TriageController::completedSummary($visitId),
             // Why the doctor sent the patient here: their completed consultation.
-            'ophthalmology' => self::doctorReferred($visitId) ? OphthalmologyController::completedSummary($visitId) : null,
+            'ophthalmology' => match (true) {
+                self::sentForBiometry($visitId) => OphthalmologyController::currentSummary($visitId),
+                self::doctorReferred($visitId) => OphthalmologyController::completedSummary($visitId),
+                default => null,
+            },
+            'biometry' => self::sentForBiometry($visitId),
         ];
+    }
+
+    /** The doctor sent the patient here for biometry and is waiting for them to come back. */
+    public static function sentForBiometry(int $visitId): bool
+    {
+        return (bool) Database::value('SELECT 1 FROM ophthalmology_consultations WHERE visit_id = :v AND refer_biometry = 1', ['v' => $visitId]);
     }
 
     /** The doctor completed the consultation of this visit and sent the patient to Optometry for spectacles. */

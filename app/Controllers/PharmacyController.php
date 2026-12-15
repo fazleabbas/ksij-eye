@@ -122,9 +122,14 @@ final class PharmacyController
     public function walkInSale(Request $request): array
     {
         $ctx = Auth::require();
+        // A registered patient is found by file number; anyone else gives a name and phone.
+        $patientId = Validator::make($request->all())->int('patient_id', false, 1)->validate()['patient_id'] ?? null;
+        if ($patientId !== null && !$ctx->can('patients.view')) {
+            throw new HttpException(403, 'forbidden', 'You do not have permission to look up patients.');
+        }
         $v = Validator::make($request->all())
-            ->string('name', true, 160, 2)
-            ->string('phone', true, 20, 9)
+            ->string('name', $patientId === null, 160, 2)
+            ->string('phone', $patientId === null, 20, 9)
             ->enum('gender', ['male', 'female'], false)
             ->int('age', false, 0, 120)
             ->validate();
@@ -144,10 +149,10 @@ final class PharmacyController
         if ($lines === []) {
             throw HttpException::validation(['items' => 'Add at least one medicine.']);
         }
-        $order = PharmacyService::walkInSale([
+        $order = PharmacyService::walkInSale($patientId !== null ? null : [
             'name' => $v['name'], 'phone' => $v['phone'],
             'gender' => $v['gender'] ?? null, 'age' => $v['age'] ?? null,
-        ], $lines, $ctx);
+        ], $patientId, $lines, $ctx);
         // The price may be set at the counter, so record what was charged against the catalogue price.
         $changed = array_values(array_filter(
             PharmacyService::items($order['id']),

@@ -296,7 +296,7 @@ function uiPatientCard(patient, actionHtml = '') {
     <div class="patient-card-details">
       <div class="pcd-item"><span class="pcd-label">Gender</span><span class="pcd-value">${KSI.esc(uiLabel('gender', patient.gender))}</span></div>
       <div class="pcd-item"><span class="pcd-label">Age</span><span class="pcd-value">${patient.age == null ? '—' : `${patient.age} years`}</span></div>
-      <div class="pcd-item"><span class="pcd-label">Phone</span><span class="pcd-value">${KSI.esc(patient.phone || '—')}</span></div>
+      ${'phone' in patient ? `<div class="pcd-item"><span class="pcd-label">Phone</span><span class="pcd-value">${KSI.esc(patient.phone || '—')}</span></div>` : ''}
       ${patient.address ? `<div class="pcd-item" style="grid-column:1/-1"><span class="pcd-label">Location</span><span class="pcd-value">${KSI.esc(patient.address)}</span></div>` : ''}
     </div>
   </div>`;

@@ -30,9 +30,10 @@ async function catLoad(force = false) {
     try {
       CAT_UI.data[kind] = await KSI.get(def.path);
     } catch (error) {
-      admTableMessage('cat-tbody', def.columns.length, error.message);
+      if (CAT_UI.kind === kind) admTableMessage('cat-tbody', def.columns.length, error.message);
       return;
     }
+    if (CAT_UI.kind !== kind) return;   // another list was opened meanwhile; this answer is not for it
   }
   const filter = document.getElementById('cat-filter');
   if (kind === 'findings') {

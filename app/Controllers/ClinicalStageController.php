@@ -70,6 +70,9 @@ abstract class ClinicalStageController
         $data['queue'] = array_values(array_filter($data['queue'], $keep));
         // A screen left open overnight moves its "today" dates on to the new day.
         $data['today'] = Format::localToday();
+        if ($ctx->can(ClinicalService::STAGES[static::STAGE]['record'])) {
+            $data['attended'] = ClinicalService::attended(static::STAGE, $ctx->userId);
+        }
         return $data;
     }
 

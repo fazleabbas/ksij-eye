@@ -35,6 +35,7 @@ $view = static fn (string $name): string => dirname(__DIR__) . '/' . $name . '.p
 <?php require $view('modules/triage'); ?>
 <?php require $view('modules/optometry'); ?>
 <?php require $view('modules/ophthalmology'); ?>
+<?php require $view('modules/nursing'); ?>
 <?php require $view('modules/patient-history'); ?>
 <?php require $view('modules/theatre'); ?>
 <?php require $view('modules/diagnostics'); ?>
@@ -65,6 +66,7 @@ $view = static fn (string $name): string => dirname(__DIR__) . '/' . $name . '.p
 <script src="assets/js/modules/triage.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/optometry.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/ophthalmology.js?v=<?= $v ?>"></script>
+<script src="assets/js/modules/nursing.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/patient-history.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/reception.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/billing.js?v=<?= $v ?>"></script>

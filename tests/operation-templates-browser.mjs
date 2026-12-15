@@ -62,6 +62,14 @@ await evaluate(`switchSettingsTab('clinical')`);
 await sleep(600);
 await evaluate(`catSwitch('templates')`);
 await waitUntil(`document.getElementById('cat-tbody').textContent.includes('Cataract (MSICS)')`, 15000, 'templates tab');
+await evaluate(`(async () => {
+  const get = KSI.get, slow = Object.keys(CAT_KINDS).find(k => k !== 'templates');
+  KSI.get = async (...a) => { const r = await get(...a); await new Promise(done => setTimeout(done, 500)); return r; };
+  delete CAT_UI.data[slow];
+  catSwitch(slow); catSwitch('templates');
+  await new Promise(done => setTimeout(done, 1800));
+  KSI.get = get;
+})()`);
 check('the tab lists the surgeries and procedures with their templates', await evaluate(`document.getElementById('cat-tbody').textContent.includes('Day 1')`));
 check('there is no "Add" button on this tab', await evaluate(`document.getElementById('su-add-btn').style.display === 'none'`));
 await evaluate(`opTplOpen(${cataract})`);

@@ -52,7 +52,12 @@ const OPTO_FORM = {
     clRxSet('op-rx', record?.prescription, locked);
     // Sent back by the doctor for spectacles: show why, and the visit ends here (or at Optical).
     const fromDoctor = ws.upstream.ophthalmology;
-    document.getElementById('op-upstream').innerHTML = (fromDoctor
+    document.getElementById('op-upstream').innerHTML = (ws.upstream.biometry
+      ? `<div class="alert alert-info" id="op-purpose" style="margin-bottom:10px"><div><strong>Purpose of the visit: Biometry.</strong>
+          The doctor sent this patient to be measured. Fill in Biometry and complete; refraction and diagnosis are not needed. The patient then goes back to the doctor.
+          <button type="button" class="link-btn" onclick="document.getElementById('op-biometry').scrollIntoView({ block: 'center' })">Go to Biometry</button></div></div>`
+        + clOphthalmologyReadout(fromDoctor)
+      : fromDoctor
       ? `<div class="alert alert-info" style="margin-bottom:10px"><div><strong>Referred by the doctor for spectacles.</strong>
           ${record?.reopened_at ? `This optometry record was reopened on ${KSI.fmtDateTime(record.reopened_at)} — add or change the refraction and lenses.` : ''}
           Tick Ophthalmology below to send the patient back to the doctor; otherwise the visit ends at Optometry or the Optical Room.</div></div>`
@@ -274,7 +279,7 @@ const OPTO_FORM = {
       this.history = data;
     }
     if (!this.history || this.tabName !== tab) return;
-    body.innerHTML = tab === 'medicines' ? clMedicinesHtml(this.history) : clTreatmentsHtml(this.history) + clHistoryHtml(this.history);
+    body.innerHTML = tab === 'medicines' ? clMedicinesHtml(this.history) : clTreatmentsHtml(this.history) + clNursingHtml(this.history) + clHistoryHtml(this.history);
   },
 };
 

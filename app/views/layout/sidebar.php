@@ -72,6 +72,7 @@
         <div class="nav-child" id="nav-triage" onclick="showModule('triage')">Triage</div>
         <div class="nav-child" id="nav-optometry" onclick="showModule('optometry')">Optometry</div>
         <div class="nav-child" id="nav-ophthalmology" onclick="showModule('ophthalmology')">Ophthalmology</div>
+        <div class="nav-child" id="nav-nursing" onclick="showModule('nursing')">Nursing Interaction</div>
         <div class="nav-child" id="nav-patient-history" onclick="showModule('patient-history')">Patient History</div>
       </div>
     </div>

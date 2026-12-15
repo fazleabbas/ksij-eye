@@ -42,6 +42,7 @@ return [
     'optometry_refractions'       => ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
     'optometry_biometry'          => ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
     'ophthalmology_consultations' => ['SELECT', 'INSERT', 'UPDATE'],
+    'nursing_interactions'        => ['SELECT', 'INSERT', 'UPDATE'],
     // Child rows of an editable record are replaced as a whole on save
     'optometry_lens_items'        => ['SELECT', 'INSERT', 'DELETE'],
     'ophthalmology_findings'      => ['SELECT', 'INSERT', 'DELETE'],

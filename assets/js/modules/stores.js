@@ -307,6 +307,9 @@ async function stOpenRequisition(id) {
   ST.current = requisition;
   const deciding = requisition.status === 'submitted' && KSI.can('requisitions.manage');
   const issuing = ['approved', 'partly_issued'].includes(requisition.status) && KSI.can('requisitions.manage');
+  // The server lets the person who wrote a draft, and the Store Manager, finish it.
+  const ownDraft = requisition.status === 'draft' && KSI.can('requisitions.create')
+    && (requisition.created_by_id === KSI.user?.id || KSI.can('requisitions.manage'));
   document.getElementById('st-reqd-title').textContent = `Requisition ${requisition.requisition_no}`;
   document.getElementById('st-reqd-subtitle').textContent =
     `${requisition.department} · raised by ${requisition.created_by} · ${uiLabel('requisitionPriority', requisition.priority)}`;
@@ -366,12 +369,34 @@ async function stOpenRequisition(id) {
   document.getElementById('st-reqd-footer').innerHTML = `
     <button class="btn btn-secondary" onclick="closeModal('modal-store-requisition')">Close</button>
     <button class="btn btn-secondary" onclick="stPrintRequisition()">Print</button>
+    ${ownDraft ? `
+      <button class="btn btn-secondary" onclick="stEditRequisition(${requisition.id})">Edit</button>
+      <button class="btn btn-primary" onclick="stSubmitDraft(this)">Send to the store</button>` : ''}
     ${deciding ? `
       <button class="btn btn-secondary" onclick="stEditRequisition(${requisition.id}, 'stores-requisition-requests')">Edit</button>
       <button class="btn btn-danger" onclick="stDecideRequisition(this, 'rejected')">Refuse</button>
       <button class="btn btn-primary" onclick="stDecideRequisition(this, 'approved')">Approve</button>` : ''}
     ${issuing ? `<button class="btn btn-primary" onclick="stIssueRequisition(this)">Issue the goods</button>` : ''}`;
   openModal('modal-store-requisition');
+}
+
+/** Sends a saved draft to the store as it is, from its View window. */
+async function stSubmitDraft(button) {
+  const r = ST.current;
+  const modal = document.getElementById('modal-store-requisition');
+  await admBusy(button, async () => {
+    try {
+      await KSI.put(`stores/requisitions/${r.id}`, {
+        department_id: r.department_id, priority: r.priority, remarks: r.remarks || '', row_version: r.row_version, submit: true,
+        items: r.items.map(i => ({ item_id: i.item_id, quantity: i.qty_requested, remarks: i.remarks || '' })),
+      });
+      closeModal('modal-store-requisition');
+      showToast('Sent to the store', r.requisition_no, 'success');
+      await stRefreshLists();
+    } catch (error) {
+      KSI.reportError(error, modal, 'Could not send the requisition');
+    }
+  });
 }
 
 async function stDecideRequisition(button, decision) {

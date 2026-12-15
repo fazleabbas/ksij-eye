@@ -672,9 +672,21 @@ async function phOpenWalkIn() {
   KSI.clearFieldErrors(modal);
   ['ph-wi-name', 'ph-wi-phone', 'ph-wi-age'].forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('ph-wi-gender').value = '';
+  document.getElementById('ph-wi-patient-row').style.display = KSI.can('patients.view') ? '' : 'none';
+  if (!PH.walkInPicker) PH.walkInPicker = uiPatientPicker('ph-wi-patient', 'ph-wi-patient-results', phWalkInPatient);
+  phWalkInPatient(null);
   phWalkInDrugList();
   phWalkInRender();
   openModal('modal-pharm-walkin');
+}
+
+/** A registered patient is sold to under their file number; null goes back to a buyer without a file. */
+function phWalkInPatient(patient) {
+  PH.walkInPatient = patient;
+  PH.walkInPicker.reset();
+  document.getElementById('ph-wi-patient-card').innerHTML = patient
+    ? `${uiPatientCard(patient)}<div class="muted-note" style="margin:6px 0 12px">The medicine is kept in this patient's history. <button type="button" class="link-btn" onclick="phWalkInPatient(null)">Not this patient</button></div>` : '';
+  document.getElementById('ph-wi-new').style.display = patient ? 'none' : '';
 }
 
 function phWalkInDrugList() {
@@ -749,10 +761,12 @@ async function phSubmitWalkIn(button) {
   await admBusy(button, async () => {
     try {
       const { order } = await KSI.post('pharmacy/walk-in-sales', {
-        name: document.getElementById('ph-wi-name').value,
-        phone: document.getElementById('ph-wi-phone').value,
-        gender: document.getElementById('ph-wi-gender').value,
-        age: document.getElementById('ph-wi-age').value || null,
+        ...(PH.walkInPatient ? { patient_id: PH.walkInPatient.id } : {
+          name: document.getElementById('ph-wi-name').value,
+          phone: document.getElementById('ph-wi-phone').value,
+          gender: document.getElementById('ph-wi-gender').value,
+          age: document.getElementById('ph-wi-age').value || null,
+        }),
         items: PH.walkIn.map(l => ({ drug_id: l.drug_id, quantity: l.quantity, unit_price: l.unit_price })),
       });
       closeModal('modal-pharm-walkin');

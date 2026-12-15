@@ -64,11 +64,18 @@
     <div class="modal-header">
       <div>
         <div class="modal-title">Counter sale</div>
-        <div class="modal-subtitle">For someone who is not a hospital patient. The bill goes to the cashier.</div>
+        <div class="modal-subtitle">For someone buying without a visit. The bill goes to the cashier.</div>
       </div>
       <button class="modal-close" type="button" onclick="closeModal('modal-pharm-walkin')" aria-label="Close">&times;</button>
     </div>
     <form class="modal-body" novalidate onsubmit="event.preventDefault()">
+      <div class="form-group" id="ph-wi-patient-row" data-field="patient_id">
+        <label class="form-label" for="ph-wi-patient">Already has a file here? Find them by file number, name or phone</label>
+        <input class="form-input" id="ph-wi-patient" maxlength="80" autocomplete="off" placeholder="e.g. 3127 — leave empty for someone without a file">
+        <div id="ph-wi-patient-results" style="display:none;margin-top:6px"></div>
+      </div>
+      <div id="ph-wi-patient-card"></div>
+      <div id="ph-wi-new">
       <div class="form-grid">
         <div class="form-group" data-field="name">
           <label class="form-label" for="ph-wi-name">Buyer's name <span class="required">*</span></label>
@@ -92,6 +99,7 @@
           <label class="form-label" for="ph-wi-age">Age</label>
           <input type="number" class="form-input" id="ph-wi-age" min="0" max="120">
         </div>
+      </div>
       </div>
 
       <div class="form-group" data-field="items">

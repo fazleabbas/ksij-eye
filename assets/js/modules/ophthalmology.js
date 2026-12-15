@@ -372,7 +372,7 @@ const OPH_FORM = {
     }
     if (!this.history || this.tabName !== tab) return;
     body.innerHTML = tab === 'orders' ? clOrdersHtml(this.history) : tab === 'medicines' ? clMedicinesHtml(this.history)
-      : clTreatmentsHtml(this.history) + clHistoryHtml(this.history);
+      : clTreatmentsHtml(this.history) + clNursingHtml(this.history) + clHistoryHtml(this.history);
   },
 };
 

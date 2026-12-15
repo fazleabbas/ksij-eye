@@ -944,7 +944,7 @@ final class ReportService
             $params
         );
         $rows = array_map(static function (array $o): array {
-            $isWalkIn = $o['source'] === 'walk_in';
+            $isWalkIn = $o['walkin_no'] !== null;
             return [
                 'date' => $o['day'],
                 'order_no' => $o['order_no'],
@@ -952,7 +952,7 @@ final class ReportService
                     ? (string) Crypto::decrypt($o['walkin_name_enc'], 'pharmacy_walkins.name')
                     : PatientService::brief($o)['full_name'],
                 'reference' => $isWalkIn ? (string) $o['walkin_no'] : (string) $o['reg_no'],
-                'source' => $isWalkIn ? 'Counter sale' : 'Prescription',
+                'source' => $o['source'] === 'walk_in' ? 'Counter sale' : 'Prescription',
                 'medicines' => $o['medicines'],
                 'refills' => (int) $o['refill_count'],
                 'charged' => self::money($o['total_amount']),

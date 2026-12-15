@@ -266,7 +266,7 @@ final class PharmacyService
 
     private static function present(array $r): array
     {
-        $walkIn = $r['source'] === 'walk_in';
+        $walkIn = $r['walkin_id'] !== null;
         $customer = $walkIn
             ? [
                 'name' => (string) Crypto::decrypt($r['walkin_name_enc'], 'pharmacy_walkins.name'),
@@ -905,19 +905,26 @@ final class PharmacyService
      * Someone buying over the counter. The price may be set at the counter; the
      * catalogue price is stored beside it so any difference can be seen later.
      *
+     * A registered patient buying without a visit is sold to under their own file number ($patientId),
+     * so the medicine is part of their history.
+     *
+     * @param ?array{name:string, phone:string, gender:?string, age:?int} $customer null for a registered patient
      * @param array<int, array{drug_id:int, quantity:int, unit_price:float}> $lines
      */
-    public static function walkInSale(array $customer, array $lines, AuthContext $ctx): array
+    public static function walkInSale(?array $customer, ?int $patientId, array $lines, AuthContext $ctx): array
     {
-        return Database::transaction(function () use ($customer, $lines, $ctx): array {
+        return Database::transaction(function () use ($customer, $patientId, $lines, $ctx): array {
             $key = Format::localDateKey();
-            $walkinId = self::createWalkin($customer, $ctx->userId);
+            if ($patientId !== null && !Database::value('SELECT 1 FROM patients WHERE id = :id', ['id' => $patientId])) {
+                throw HttpException::validation(['patient_id' => 'This patient is not on file.']);
+            }
+            $walkinId = $patientId === null ? self::createWalkin($customer, $ctx->userId) : null;
             $orderId = Database::insert(
-                'INSERT INTO pharmacy_orders (order_no, source, walkin_id, status, created_at, created_by)
-                 VALUES (:no, :source, :walkin, :status, UTC_TIMESTAMP(3), :by)',
+                'INSERT INTO pharmacy_orders (order_no, source, patient_id, walkin_id, status, created_at, created_by)
+                 VALUES (:no, :source, :patient, :walkin, :status, UTC_TIMESTAMP(3), :by)',
                 [
                     'no' => sprintf('PHM-%s-%03d', $key, Sequence::next("pharmacy:$key")),
-                    'source' => 'walk_in', 'walkin' => $walkinId, 'status' => 'awaiting_payment', 'by' => $ctx->userId,
+                    'source' => 'walk_in', 'patient' => $patientId, 'walkin' => $walkinId, 'status' => 'awaiting_payment', 'by' => $ctx->userId,
                 ]
             );
             $total = 0.0;
@@ -943,7 +950,7 @@ final class PharmacyService
             }
             $total = round($total, 2);
             $billId = BillingService::createBill(
-                null, null, 'pharmacy',
+                $patientId, null, 'pharmacy',
                 'Counter sale — ' . implode(', ', array_map(static fn (array $l) => (string) Database::value('SELECT name FROM drugs WHERE id = :id', ['id' => $l['drug_id']]), $lines)),
                 array_map(static fn (array $l) => [
                     'price_item_id' => null,

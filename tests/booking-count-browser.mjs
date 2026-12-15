@@ -67,7 +67,7 @@ check('the form says how many and which number', /^1 patient booked on .*This pa
 await evaluate(`document.getElementById('diag-day-count').scrollIntoView({ block: 'center' })`);
 await shot('booking-count', SHOTS);
 await evaluate(`(() => { closeModal('modal-diag-booking'); showModule('theatre-booking'); return true; })()`);
-await sleep(1200);
+await waitUntil(`document.querySelectorAll('#th-book-tbody .day-no').length > 0`, 15000, 'numbers in the theatre list').catch(() => {});
 check('theatre shows numbers', await evaluate(`document.querySelectorAll('#th-book-tbody .day-no').length > 0`));
 await evaluate(`thOpenBooking()`);
 await sleep(800);

@@ -87,7 +87,7 @@
             </div>
 
             <!-- Cataract biometry: Theatre fills a new cataract booking from the latest one for that eye. -->
-            <div class="vitals-card">
+            <div id="op-biometry" class="vitals-card">
               <div class="vitals-card-title">Biometry <span style="font-weight:400;text-transform:none">(optional — for cataract patients)</span></div>
               <div class="table-wrap">
                 <table class="refr-table">

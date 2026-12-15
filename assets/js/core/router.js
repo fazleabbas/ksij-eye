@@ -7,7 +7,7 @@ function showModule(mod, name='') {
   uiDefaultDates();
   ['module-dashboard','module-manage-visit','module-manage-patient','module-cashier-payments','module-cashier-refunds',
    'module-cashier-history','module-approvals-pending','module-approvals-history','module-triage',
-   'module-optometry','module-ophthalmology','module-patient-history',
+   'module-optometry','module-ophthalmology','module-nursing','module-patient-history',
    'module-theatre-booking','module-theatre-preop','module-theatre-intraop','module-theatre-postop','module-theatre-history',
    'module-diag-booking','module-diag-report','module-diag-history',
    'module-opt-incoming','module-opt-create','module-opt-active','module-opt-dispensing','module-opt-completed','module-opt-external','module-opt-frames',
@@ -83,6 +83,11 @@ function showModule(mod, name='') {
     OPH.open();
     document.getElementById('nav-ophthalmology').classList.add('active');
     expandParentGroup('nav-ophthalmology');
+  } else if(mod==='nursing'){
+    document.getElementById('module-nursing').classList.remove('hidden');
+    nuOpen();
+    document.getElementById('nav-nursing')?.classList.add('active');
+    expandParentGroup('nav-nursing');
   } else if(mod==='patient-history'){
     document.getElementById('module-patient-history').classList.remove('hidden');
     histOpen();

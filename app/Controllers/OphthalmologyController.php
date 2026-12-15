@@ -3,10 +3,14 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Audit;
+use App\Core\Auth;
 use App\Core\AuthContext;
 use App\Core\Crypto;
 use App\Core\Database;
 use App\Core\Format;
+use App\Core\Http\HttpException;
+use App\Core\Http\Request;
 use App\Services\ClinicalCatalog;
 use App\Services\ClinicalInput;
 use App\Services\ClinicalOrders;
@@ -280,6 +284,40 @@ final class OphthalmologyController extends ClinicalStageController
     }
 
     /**
+     * Sends the patient to Optometry for biometry. The consultation is not finished: it stays the
+     * doctor's draft, and the patient comes back to the doctor when the measurements are done.
+     */
+    public function sendForBiometry(Request $request, array $params): array
+    {
+        $ctx = Auth::require();
+        $visitId = (int) $params['id'];
+        $visit = Database::transaction(static function () use ($visitId, $ctx): array {
+            $visit = ClinicalService::lockVisit($visitId);
+            ClinicalService::assertAttending($visit, self::STAGE, $ctx);
+            $updated = Database::execute(
+                "UPDATE ophthalmology_consultations SET refer_biometry = 1, refer_optometry = 0, updated_at = UTC_TIMESTAMP(3), updated_by = :by,
+                        row_version = row_version + 1 WHERE visit_id = :v AND status = 'draft'",
+                ['by' => $ctx->userId, 'v' => $visitId]
+            );
+            if ($updated === 0) {
+                throw HttpException::conflict('no_draft', 'Save the consultation as a draft first.');
+            }
+            $reopened = OptometryController::reopenForDoctor($visitId, $ctx->userId);
+            ClinicalService::finish($visit, 'waiting_optometry', $ctx->userId,
+                'Sent to Optometry for Biometry' . ($reopened ? ' (optometry record reopened)' : ''));
+            return $visit;
+        });
+        Audit::log(self::STAGE, 'patient.sent_for_biometry', "Sent visit {$visit['visit_no']} to Optometry for biometry", 'visit', $visit['visit_no']);
+        return ['sent' => true, 'visit_no' => $visit['visit_no']];
+    }
+
+    /** The patient is no longer away for biometry: measured, or called back by the doctor. */
+    public static function endBiometry(int $visitId): void
+    {
+        Database::execute('UPDATE ophthalmology_consultations SET refer_biometry = 0 WHERE visit_id = :v AND refer_biometry = 1', ['v' => $visitId]);
+    }
+
+    /**
      * The patient comes back to the doctor from Optometry (referred back, or called by the
      * doctor): a consultation already completed in this visit becomes a draft again to continue
      * in. Its referral to Optometry is cleared — the doctor decides afresh. Issued orders stay.
@@ -301,6 +339,18 @@ final class OphthalmologyController extends ClinicalStageController
         if ($record === null || ($record['status'] !== 'completed' && !($reopened && $record['reopened_at'] !== null))) {
             return null;
         }
+        return self::summary($record);
+    }
+
+    /** The consultation as another department reads it, also while it is still being written. */
+    public static function currentSummary(int $visitId): ?array
+    {
+        $record = self::loadRecord($visitId);
+        return $record === null ? null : self::summary($record);
+    }
+
+    private static function summary(array $record): array
+    {
         unset($record['_row'], $record['diagrams']);
         // What the doctor typed under a section, in the order of the form, by the section's name.
         $record['additional_findings'] = [];
