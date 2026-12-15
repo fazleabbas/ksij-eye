@@ -40,7 +40,7 @@
       </div>
       <div class="form-group" id="nv-fast-track-group" style="display:none;margin-top:8px">
         <label class="ur-perm-check"><input type="checkbox" id="nv-fast-track" data-field="fast_track" onchange="vsOnFormChange()">
-          <span>Fast track — seen before the normal queue (fast-track price applies, even within the free follow-up days)</span></label>
+          <span>Fast track — seen before the normal queue (fast-track price applies, even within the free return days)</span></label>
       </div>
 
       <div class="form-group" style="margin-top:14px">

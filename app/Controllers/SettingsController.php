@@ -11,6 +11,7 @@ use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Settings;
 use App\Core\Validator;
+use App\Services\BackupService;
 
 /** System rules editable by administrators. Only known keys within safe ranges are accepted. */
 final class SettingsController
@@ -48,6 +49,12 @@ final class SettingsController
             'updated_at' => Format::utc($r['updated_at']),
             'updated_by' => $r['updated_by_name'] ?: null,
         ], $rows)];
+    }
+
+    /** When the automatic backup last ran and how it went (read only; set up on the server). */
+    public function backups(): array
+    {
+        return BackupService::status();
     }
 
     /**

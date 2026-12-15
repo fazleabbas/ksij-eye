@@ -35,6 +35,8 @@ await waitUntil(`document.querySelector('#tr-banner').textContent.includes('Chil
 check('paediatric VA shown for a child at Triage', await shown('triage'));
 await shot('paed-va-triage', SHOTS);
 
+// An administrator only reads a patient until they take them on purpose.
+await api.post(`triage/visits/${child.id}/claim`);
 await api.post(`triage/visits/${child.id}/complete`, {
   bp_systolic: 100, bp_diastolic: 60, route_to: 'optometry', paed_va_right: 'Fix & follow', paed_va_left: 'CSM',
   row_version: (await api.get(`triage/visits/${child.id}`)).record?.row_version ?? null,

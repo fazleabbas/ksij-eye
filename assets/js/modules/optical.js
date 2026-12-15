@@ -167,6 +167,7 @@ function optLensSummary(lenses) {
 
 function optRxHtml(rx) {
   const cell = value => (value === null || value === undefined || value === '' ? '—' : KSI.esc(String(value)));
+  const power = value => KSI.esc(clPower(value));
   const sets = optRxSets(rx);
   return `
     ${uiPatientCard(rx.patient)}
@@ -184,8 +185,8 @@ function optRxHtml(rx) {
         <table class="rx-table">
           <thead><tr><th>Eye</th><th>SPH</th><th>CYL</th><th>AXIS</th><th>CVA</th><th>ADD</th></tr></thead>
           <tbody>
-            <tr><td>Right (OD)</td><td>${cell(r.sph_right)}</td><td>${cell(r.cyl_right)}</td><td>${cell(r.axis_right)}</td><td>${cell(r.cva_right)}</td><td>${cell(r.add_right)}</td></tr>
-            <tr><td>Left (OS)</td><td>${cell(r.sph_left)}</td><td>${cell(r.cyl_left)}</td><td>${cell(r.axis_left)}</td><td>${cell(r.cva_left)}</td><td>${cell(r.add_left)}</td></tr>
+            <tr><td>Right (OD)</td><td class="lens-power">${power(r.sph_right)}</td><td class="lens-power">${power(r.cyl_right)}</td><td>${cell(r.axis_right)}</td><td>${cell(r.cva_right)}</td><td class="lens-power">${power(r.add_right)}</td></tr>
+            <tr><td>Left (OS)</td><td class="lens-power">${power(r.sph_left)}</td><td class="lens-power">${power(r.cyl_left)}</td><td>${cell(r.axis_left)}</td><td>${cell(r.cva_left)}</td><td class="lens-power">${power(r.add_left)}</td></tr>
           </tbody>
         </table>
       </div>
@@ -222,6 +223,7 @@ function optPrintRxSets(setNos) {
   const rx = OPT.rx;
   const all = optRxSets(rx);
   const cell = v => (v === null || v === undefined || v === '' ? '—' : String(v));
+  const power = v => KSI.esc(clPower(v));
   optPrintWindow(`Prescription — ${rx.patient.reg_no}`, `
     <h1>Optometry Prescription</h1>
     <table class="facts">
@@ -235,8 +237,8 @@ function optPrintRxSets(setNos) {
       <table>
         <thead><tr><th>Eye</th><th>SPH</th><th>CYL</th><th>AXIS</th><th>CVA</th><th>ADD</th></tr></thead>
         <tbody>
-          <tr><td>Right (OD)</td><td>${cell(r.sph_right)}</td><td>${cell(r.cyl_right)}</td><td>${cell(r.axis_right)}</td><td>${cell(r.cva_right)}</td><td>${cell(r.add_right)}</td></tr>
-          <tr><td>Left (OS)</td><td>${cell(r.sph_left)}</td><td>${cell(r.cyl_left)}</td><td>${cell(r.axis_left)}</td><td>${cell(r.cva_left)}</td><td>${cell(r.add_left)}</td></tr>
+          <tr><td>Right (OD)</td><td class="lens-power">${power(r.sph_right)}</td><td class="lens-power">${power(r.cyl_right)}</td><td>${cell(r.axis_right)}</td><td>${cell(r.cva_right)}</td><td class="lens-power">${power(r.add_right)}</td></tr>
+          <tr><td>Left (OS)</td><td class="lens-power">${power(r.sph_left)}</td><td class="lens-power">${power(r.cyl_left)}</td><td>${cell(r.axis_left)}</td><td>${cell(r.cva_left)}</td><td class="lens-power">${power(r.add_left)}</td></tr>
         </tbody>
       </table>
       <p><strong>PD:</strong> ${cell(r.pd_mm)} mm &nbsp; <strong>NPC:</strong> ${cell(r.npc)}
@@ -260,6 +262,7 @@ function optPrintWindow(title, content) {
     th, td { border: 1px solid #ccc; padding: 6px 9px; text-align: left; }
     th { background: #f7f8fa; }
     table.facts th { width: 110px; }
+    td.lens-power { font-size: 16px; font-weight: 700; white-space: nowrap; }
     .brand { display: flex; justify-content: space-between; border-bottom: 2px solid #0D9488; padding-bottom: 10px; margin-bottom: 16px; }
     .brand div:last-child { text-align: right; color: #666; font-size: 11px; }
     .foot { margin-top: 26px; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 8px; }

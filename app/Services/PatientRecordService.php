@@ -184,6 +184,9 @@ final class PatientRecordService
                     ['o' => (int) $op['id']]
                 )),
             ];
+            // The surgeon who operated, rather than the one booked.
+            $operated = array_column(array_filter($case['operation']['team'] ?? [], static fn (array $t) => $t['role'] === 'surgeon'), 'name');
+            $case['surgeon'] = $operated === [] ? $case['surgeon'] : implode(', ', $operated);
             $case['postop'] = array_map(static fn (array $p) => [
                 'visit_number' => (int) $p['visit_number'],
                 'visit_date' => $p['visit_date'],

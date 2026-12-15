@@ -91,6 +91,7 @@
           <div class="tab-btn" data-tab="departments" onclick="switchSettingsTab('departments')">Departments</div>
           <div class="tab-btn" data-tab="designations" onclick="switchSettingsTab('designations')">Designations</div>
           <div class="tab-btn" data-tab="security" onclick="switchSettingsTab('security')">Security &amp; Rules</div>
+          <div class="tab-btn" data-tab="backups" onclick="switchSettingsTab('backups')">Backups</div>
           <div class="tab-btn" data-tab="clinical" onclick="switchSettingsTab('clinical')">Clinical Lists</div>
         </div>
 
@@ -156,6 +157,20 @@
           <div class="card" id="su-settings-card"></div>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
             <button class="btn btn-primary" id="su-settings-save" onclick="saveSystemSettings()">Save Settings</button>
+          </div>
+        </div>
+
+        <!-- Backups -->
+        <div id="su-panel-backups" style="display:none">
+          <div id="su-backup-status"></div>
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Started</th><th>Result</th><th>Size</th><th>Patient files</th><th>Copies</th></tr></thead>
+                <tbody id="su-backups-tbody"></tbody>
+              </table>
+            </div>
+            <div class="table-footer"><span class="table-count">Backups are encrypted. They are restored on the server with the recovery password kept by management.</span></div>
           </div>
         </div>
 

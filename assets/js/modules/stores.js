@@ -490,6 +490,8 @@ async function stOpenStock() {
 
 async function stLoadStock() {
   if (!document.getElementById('st-stock-tbody')) return;
+  // Only the latest load may draw: an earlier, slower one must not replace a newer search.
+  const request = ST.stockRequest = (ST.stockRequest || 0) + 1;
   admTableMessage('st-stock-tbody', 9, 'Loading stock…');
   try {
     const value = id => document.getElementById(id)?.value || '';
@@ -497,9 +499,11 @@ async function stLoadStock() {
       search: value('st-stock-search'), category: value('st-stock-filter-category'), status: value('st-stock-filter-status'),
       removed: value('st-stock-filter-removed'),
     }, { trackActivity: false });
+    if (request !== ST.stockRequest) return;
     ST.stock = data.items;
     stRenderStock(data);
   } catch (error) {
+    if (request !== ST.stockRequest) return;
     admTableMessage('st-stock-tbody', 9, 'Could not load the stock.');
   }
 }

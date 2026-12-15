@@ -8,6 +8,7 @@ use App\Core\AuthContext;
 use App\Core\Database;
 use App\Core\Format;
 use App\Core\Http\Request;
+use App\Services\BackupService;
 use App\Services\PatientService;
 
 /**
@@ -211,6 +212,9 @@ final class DashboardController
             if ($due > 0) {
                 $alerts[] = ['text' => "$due follow-up" . ($due === 1 ? '' : 's') . ' now due', 'module' => 'manage-patient'];
             }
+        }
+        if ($ctx->can('settings.manage') && ($problem = BackupService::status(1)['problem']) !== null) {
+            $alerts[] = ['text' => $problem, 'module' => 'settings-users'];
         }
         return $alerts;
     }

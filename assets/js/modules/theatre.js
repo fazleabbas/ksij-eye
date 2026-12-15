@@ -76,6 +76,9 @@ async function thOpenBookings() {
   await Promise.all([thLoadBookings(), thLoadRecommendations()]);
 }
 
+/** Who operated, once the operation record says so; until then the surgeon booked. */
+const thSurgeon = b => b.performed_by || b.surgeon;
+
 function thFillSurgeonFilters() {
   const surgeons = (TH.options?.surgeons || []).map(s => [s.id, s.name]);
   ['th-book-filter-surgeon', 'th-hist-filter-surgeon', 'th-postop-filter-surgeon'].forEach(id => {
@@ -147,7 +150,7 @@ function thRenderBookings() {
     <td>${thPatientCell(b)}</td>
     <td>${thSurgeryCell(b)}</td>
     <td>${KSI.esc(thEye(b.eye))}</td>
-    <td>${KSI.esc(b.surgeon.name)}<div class="muted-note">${KSI.esc(b.theatre_room || '')}</div></td>
+    <td>${KSI.esc(thSurgeon(b).name)}<div class="muted-note">${KSI.esc(b.theatre_room || '')}</div></td>
     <td>${uiDayNo(b)}${KSI.fmtDateTime(b.scheduled_for)}</td>
     <td>${thBillCell(b)}</td>
     <td>${uiBadge('theatreStatus', b.status)}</td>
@@ -1071,7 +1074,7 @@ function thRenderPostopList() {
       <td>${thPatientCell(b)}</td>
       <td>${thSurgeryCell(b)}</td>
       <td>${KSI.esc(thEye(b.eye))}</td>
-      <td>${KSI.esc(b.surgeon.name)}</td>
+      <td>${KSI.esc(thSurgeon(b).name)}</td>
       <td>${b.started_at ? KSI.fmtDateTime(b.started_at) : KSI.fmtDate(b.scheduled_for)}</td>
       <td><span class="badge badge-normal">${b.postop_visit_count}</span></td>
       <td>${b.last_review_date ? KSI.fmtDate(b.last_review_date) : '<span class="muted-note">None yet</span>'}</td>
@@ -1096,7 +1099,7 @@ async function thSelectPostop(id) {
   document.getElementById('th-postop-back').classList.remove('hidden');
   document.getElementById('th-postop-name').innerHTML = KSI.esc(booking.patient.full_name) + uiGlaucomaTag(booking.patient);
   document.getElementById('th-postop-case-line').textContent =
-    `${booking.patient.reg_no} · ${booking.surgery?.name || 'Procedure'} · ${thEye(booking.eye)} · operated ${KSI.fmtDate(booking.operation?.ended_at || booking.started_at || booking.scheduled_for)}`;
+    `${booking.patient.reg_no} · ${booking.surgery?.name || 'Procedure'} · ${thEye(booking.eye)} · operated ${KSI.fmtDate(booking.operation?.ended_at || booking.started_at || booking.scheduled_for)} by ${thSurgeon(booking).name}`;
   thRenderPostopPanel();
 }
 
@@ -1148,7 +1151,7 @@ function thRenderPostopPanel() {
     <div class="cl-mode">
       <div>
         <div class="cl-head-title">Post-op care</div>
-        <div class="muted-note">${KSI.esc(b.booking_no)} · ${KSI.esc(b.surgery?.name || 'Procedure')} · operated ${KSI.fmtDateTime(b.operation?.ended_at || b.started_at)}</div>
+        <div class="muted-note">${KSI.esc(b.booking_no)} · ${KSI.esc(b.surgery?.name || 'Procedure')} · operated ${KSI.fmtDateTime(b.operation?.ended_at || b.started_at)} · surgeon ${KSI.esc(thSurgeon(b).name)}</div>
       </div>
       ${uiBadge('theatreStatus', b.status)}
     </div>
@@ -1356,7 +1359,7 @@ function thRenderHistory() {
     <td>${thPatientCell(b)}</td>
     <td>${thSurgeryCell(b)}</td>
     <td>${KSI.esc(thEye(b.eye))}</td>
-    <td>${KSI.esc(b.surgeon.name)}</td>
+    <td>${KSI.esc(thSurgeon(b).name)}</td>
     <td>${b.started_at ? KSI.fmtDateTime(b.started_at) : KSI.fmtDate(b.scheduled_for)}</td>
     <td>${b.discharged_at ? KSI.fmtDateTime(b.discharged_at) : '—'}</td>
     <td>${uiBadge('theatreStatus', b.status)}</td>
@@ -1376,7 +1379,7 @@ async function thOpenCase(id) {
     <div class="diag-report-facts">
       <div><span class="pcd-label">Surgery</span><span class="pcd-value">${KSI.esc(booking.surgery?.name || 'Procedure only')}</span></div>
       <div><span class="pcd-label">Eye</span><span class="pcd-value">${KSI.esc(thEye(booking.eye))}</span></div>
-      <div><span class="pcd-label">Surgeon</span><span class="pcd-value">${KSI.esc(booking.surgeon.name)}</span></div>
+      <div><span class="pcd-label">Surgeon</span><span class="pcd-value">${KSI.esc(thSurgeon(booking).name)}${thSurgeon(booking).id !== booking.surgeon.id ? ` <span class="muted-note">(booked: ${KSI.esc(booking.surgeon.name)})</span>` : ''}</span></div>
       <div><span class="pcd-label">Theatre</span><span class="pcd-value">${KSI.esc(booking.theatre_room || '—')}</span></div>
       <div><span class="pcd-label">Amount</span><span class="pcd-value">${thMoney(booking.total_amount)}</span></div>
       <div><span class="pcd-label">Bill</span><span class="pcd-value">${booking.bill ? `${KSI.esc(booking.bill.bill_no)} · ${KSI.esc(uiLabel('billStatus', booking.bill.status))}` : 'Not billed'}</span></div>
@@ -1433,7 +1436,7 @@ function thPrintCase() {
       <tr><th>Case no.</th><td>${KSI.esc(b.booking_no)}</td><th>Status</th><td>${KSI.esc(uiLabel('theatreStatus', b.status))}</td></tr>
       <tr><th>Patient</th><td>${KSI.esc(b.patient.full_name)}</td><th>File no.</th><td>${KSI.esc(b.patient.reg_no)}</td></tr>
       <tr><th>Surgery</th><td>${KSI.esc(b.surgery?.name || 'Procedure only')}</td><th>Eye</th><td>${KSI.esc(thEye(b.eye))}</td></tr>
-      <tr><th>Surgeon</th><td>${KSI.esc(b.surgeon.name)}</td><th>Theatre</th><td>${KSI.esc(b.theatre_room || '—')}</td></tr>
+      <tr><th>Surgeon</th><td>${KSI.esc(thSurgeon(b).name)}</td><th>Theatre</th><td>${KSI.esc(b.theatre_room || '—')}</td></tr>
       <tr><th>Started</th><td>${o ? KSI.fmtDateTime(o.started_at) : '—'}</td><th>Finished</th><td>${o ? KSI.fmtDateTime(o.ended_at) : '—'}</td></tr>
       <tr><th>Discharged</th><td>${b.discharged_at ? KSI.fmtDateTime(b.discharged_at) : '—'}</td><th>Amount</th><td>${thMoney(b.total_amount)}</td></tr>
     </table>
@@ -1519,7 +1522,7 @@ function thPrintBookings() {
             <div class="sub">File ${KSI.esc(b.patient.reg_no)}${b.patient.age != null ? ` · ${b.patient.age} yrs` : ''}${b.patient.gender ? ` · ${KSI.esc(uiLabel('gender', b.patient.gender))}` : ''}</div></td>
           <td>${surgery(b)}</td>
           <td>${KSI.esc(thEye(b.eye))}</td>
-          <td>${KSI.esc(b.surgeon.name)}<div class="sub">${KSI.esc(b.theatre_room || '')}</div></td>
+          <td>${KSI.esc(thSurgeon(b).name)}<div class="sub">${KSI.esc(b.theatre_room || '')}</div></td>
           <td>${bill(b)}</td>
           <td>${KSI.esc(uiLabel('theatreStatus', b.status))}</td>
         </tr>`).join('')}</tbody>
@@ -1535,7 +1538,7 @@ function thPrintHistory() {
       <tbody>${TH.history.map(b => `<tr>
         <td>${KSI.esc(b.booking_no)}</td><td>${KSI.esc(b.patient.full_name)}</td><td>${KSI.esc(b.patient.reg_no)}</td>
         <td>${KSI.esc(b.surgery?.name || 'Procedure')}</td><td>${KSI.esc(thEye(b.eye))}</td>
-        <td>${KSI.esc(b.surgeon.name)}</td><td>${b.discharged_at ? KSI.fmtDateTime(b.discharged_at) : '—'}</td>
+        <td>${KSI.esc(thSurgeon(b).name)}</td><td>${b.discharged_at ? KSI.fmtDateTime(b.discharged_at) : '—'}</td>
       </tr>`).join('')}</tbody>
     </table>`);
 }

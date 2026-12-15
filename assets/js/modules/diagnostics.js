@@ -290,7 +290,7 @@ function diagRenderProcedureDetails() {
 }
 
 function diagRetinaChosen(selection) {
-  const retina = (DIAG.options?.laser_types || []).find(t => t.label.toLowerCase() === 'retina');
+  const retina = (DIAG.options?.laser_types || []).find(t => /^retina/i.test(t.label.trim()));
   return !!retina && selection.laser_type_ids.includes(retina.id);
 }
 

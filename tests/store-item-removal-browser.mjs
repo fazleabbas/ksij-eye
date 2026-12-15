@@ -27,8 +27,10 @@ const keeper = await makeUser('brkeeper', 'storekeeper', '1');
 await launch(9562);
 await signIn(...keeper);
 await evaluate(`showModule('stores-stock')`);
+// The screen's own first load must be over before searching, or it redraws the table mid-check.
+await waitUntil(`!!document.querySelector('#st-stock-tbody button')`, 12000, 'first stock load');
 await evaluate(`(() => { document.getElementById('st-stock-search').value = ${JSON.stringify(name)}; stLoadStock(); return true; })()`);
-await waitUntil(`ST.stock.length === 1 && ST.stock[0].id === ${item.id}`, 12000, 'stock list');
+await waitUntil(`ST.stock.length === 1 && ST.stock[0].id === ${item.id} && !!document.querySelector('#st-stock-tbody button')`, 12000, 'stock list');
 check('the row has a Remove button', await evaluate(`!!document.querySelector('#st-stock-tbody button[onclick="stOpenRemoveItem(${item.id})"]')`));
 check('the Edit window no longer has an In use box', await evaluate(`!document.getElementById('st-item-active')`));
 

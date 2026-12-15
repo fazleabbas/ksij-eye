@@ -65,6 +65,9 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `store-item-removal-browser.mjs` | The same on screen: Remove button and reason window, Removed items filter with who and why, Restore |
 | `paediatric-va.mjs` | Free-text Paediatric VA per eye at Triage and Optometry: stored encrypted, max 40 characters, counts as the VA triage needs, passed on to Optometry |
 | `paediatric-va-browser.mjs` | The same on screen: boxes shown for a child (14 and under), hidden for an adult, Triage value read at Optometry |
+| `client-requests-dec.mjs` | 14-day free return visit for either visit type, counted from the last paid visit (fast track always pays); Post-Op, filters and history name the surgeon who operated; laser items marked on the Price List |
+| `client-requests-dec-browser.mjs` | On screen: + and − on lens powers (screen, print, history), the Backups tab, the laser tick and Retina options |
+| `backup.mjs` | Automatic backups: encrypted, copied to each place, opened only with the recovery password, restored into an empty database and compared; missing drive, failed dump, damaged file, retention |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 
 The earlier per-phase suites (diagnostics, optical, pharmacy, theatre, stores,

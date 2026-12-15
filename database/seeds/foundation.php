@@ -340,7 +340,10 @@ return static function (PDO $pdo): void {
     }
 
     // Laser therapy asks for its laser type when a booking is made.
-    $pdo->exec("UPDATE price_items SET is_laser = 1 WHERE code = 'INV-LASER'");
+    // After that the Price List decides which items are laser.
+    if ($fresh) {
+        $pdo->exec("UPDATE price_items SET is_laser = 1 WHERE code = 'INV-LASER'");
+    }
 
     (require __DIR__ . '/clinical.php')($pdo, $fresh);
     (require __DIR__ . '/operation_templates.php')($pdo);

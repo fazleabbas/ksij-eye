@@ -35,6 +35,7 @@ final class TheatreService
                 p.reg_no, p.first_name_enc, p.middle_name_enc, p.last_name_enc, p.gender, p.date_of_birth_enc, p.phone_enc,
                 bill.bill_no, bill.status AS bill_status, bill.net_amount AS bill_amount, bill.paid_amount,
                 TRIM(CONCAT_WS(' ', su.first_name, su.last_name)) AS surgeon_name,
+                ps.id AS performed_user_id, TRIM(CONCAT_WS(' ', ps.first_name, ps.last_name)) AS performed_name,
                 TRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)) AS created_by_name,
                 TRIM(CONCAT_WS(' ', du.first_name, du.last_name)) AS discharged_by_name,
                 pre.status AS preop_status, pre.id AS preop_id,
@@ -53,7 +54,9 @@ final class TheatreService
            LEFT JOIN visits v ON v.id = b.visit_id
            LEFT JOIN bills bill ON bill.id = b.bill_id
            LEFT JOIN theatre_preop_assessments pre ON pre.booking_id = b.id
-           LEFT JOIN theatre_operations op ON op.booking_id = b.id";
+           LEFT JOIN theatre_operations op ON op.booking_id = b.id
+           LEFT JOIN users ps ON ps.id = (SELECT t.user_id FROM theatre_operation_team t
+                WHERE t.operation_id = op.id AND t.role = 'surgeon' ORDER BY t.user_id LIMIT 1)";
 
     // ─── Lists ───────────────────────────────────────────────────────────
 
@@ -91,7 +94,7 @@ final class TheatreService
             $params['patient'] = (int) $filters['patient_id'];
         }
         if (($filters['surgeon_user_id'] ?? 0) > 0) {
-            $where[] = 'b.surgeon_user_id = :surgeon';
+            $where[] = 'COALESCE(ps.id, b.surgeon_user_id) = :surgeon';
             $params['surgeon'] = (int) $filters['surgeon_user_id'];
         }
         if (($filters['surgery_item_id'] ?? 0) > 0) {
@@ -170,6 +173,8 @@ final class TheatreService
                 'id' => (int) $r['surgery_item_id'], 'name' => $r['surgery_name'], 'unit_price' => (float) $r['surgery_price'],
             ],
             'surgeon' => ['id' => (int) $r['surgeon_user_id'], 'name' => $r['surgeon_name']],
+            // Who actually operated, once the operation record names them; 'surgeon' stays the one booked.
+            'performed_by' => $r['performed_user_id'] === null ? null : ['id' => (int) $r['performed_user_id'], 'name' => $r['performed_name']],
             'theatre_room' => $r['theatre_room'],
             'theatre_room_id' => $r['theatre_room_id'] === null ? null : (int) $r['theatre_room_id'],
             'scheduled_for' => Format::utc($r['scheduled_for']),

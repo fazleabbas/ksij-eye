@@ -25,6 +25,8 @@ await signIn();
 // ─── Optometry: the referral back is open to tick ─────────────────────────
 await evaluate(`showModule('optometry')`);
 await waitUntil(`(CL_STAGES.optometry?.state?.queue || []).some(q => q.visit_id === ${visit.id})`, 10000, 'optometry queue');
+// An administrator only reads a patient until they take them on purpose.
+await api.post(`optometry/visits/${visit.id}/claim`);
 await evaluate(`CL_STAGES.optometry.select(${visit.id})`);
 await waitUntil(`CL_STAGES.optometry.state.ws?.visit.id === ${visit.id}`, 8000, 'optometry form');
 check('the Ophthalmology box can be ticked after the doctor\'s referral',

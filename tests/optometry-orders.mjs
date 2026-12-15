@@ -41,7 +41,8 @@ async function newVisit(patient) {
   await signIn();
   const visit = (await post('visits', { patient_id: patient.id, visit_type: 'consultation', sub_type: 'normal', destination: 'optometry', room: 'Optometry Room 1', confirm_open_visit: true })).visit;
   const bill = await pendingBill(b => b.visit_no === visit.visit_no);
-  await post(`bills/${bill.id}/pay`, { method: 'cash', row_version: bill.row_version });
+  // A return within the free days has nothing to pay.
+  if (bill) await post(`bills/${bill.id}/pay`, { method: 'cash', row_version: bill.row_version });
   return visit;
 }
 const options = await get('clinical/options');

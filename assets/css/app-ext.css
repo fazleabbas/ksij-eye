@@ -326,3 +326,7 @@ td .visit-id { white-space: nowrap; }
 
 /* Installs without the clinic's own images (brand.images = false): plain backdrop on sign-in. */
 #login-overlay.no-photo { --login-building-photo: linear-gradient(135deg, #0F766E 0%, #0E7490 100%); }
+
+/* Lens powers on prescriptions: the + or − must never be missed. */
+.lens-power { font-weight: 700; white-space: nowrap; }
+.rx-table td.lens-power { font-size: 15px; }

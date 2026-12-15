@@ -124,7 +124,7 @@ final class VisitController
         ];
     }
 
-    /** Fee preview before saving: amount and whether a free follow-up applies. */
+    /** Fee preview before saving: amount and whether a free return visit applies. */
     public function quote(Request $request): array
     {
         $d = $this->validate($request->all() + $this->queryInput($request), true);

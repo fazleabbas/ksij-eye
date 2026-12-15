@@ -35,7 +35,7 @@ final class PriceController
         }
         $order = "FIELD(p.category, '" . implode("','", self::CATEGORIES) . "'), p.name";
         $rows = Database::all(
-            'SELECT p.id, p.code, p.category, p.name, p.unit_price, p.currency, p.is_confirmed, p.is_active, p.updated_at, p.row_version,
+            'SELECT p.id, p.code, p.category, p.name, p.unit_price, p.currency, p.is_confirmed, p.is_laser, p.is_active, p.updated_at, p.row_version,
                     TRIM(CONCAT_WS(" ", u.first_name, u.last_name)) AS updated_by_name
                FROM price_items p LEFT JOIN users u ON u.id = p.updated_by'
             . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . " ORDER BY $order",
@@ -53,6 +53,7 @@ final class PriceController
             ->string('name', true, 150, 2)
             ->decimal('unit_price', true, 0, 100000000)
             ->bool('is_confirmed', false)
+            ->bool('is_laser', false)
             ->validate();
         if (Database::value('SELECT 1 FROM price_items WHERE code = :c', ['c' => $v['code']])) {
             throw HttpException::validation(['code' => 'This code already exists.']);
@@ -63,10 +64,10 @@ final class PriceController
 
         $id = Database::transaction(function () use ($v, $ctx): int {
             $id = Database::insert(
-                'INSERT INTO price_items (code, category, name, unit_price, currency, is_confirmed, is_active, created_at, created_by, updated_at, updated_by)
-                 VALUES (:code, :cat, :name, :price, :cur, :confirmed, 1, UTC_TIMESTAMP(3), :by1, UTC_TIMESTAMP(3), :by2)',
+                'INSERT INTO price_items (code, category, name, unit_price, currency, is_confirmed, is_laser, is_active, created_at, created_by, updated_at, updated_by)
+                 VALUES (:code, :cat, :name, :price, :cur, :confirmed, :laser, 1, UTC_TIMESTAMP(3), :by1, UTC_TIMESTAMP(3), :by2)',
                 ['code' => $v['code'], 'cat' => $v['category'], 'name' => $v['name'], 'price' => $v['unit_price'], 'cur' => 'TZS',
-                 'confirmed' => $v['is_confirmed'] ? 1 : 0, 'by1' => $ctx->userId, 'by2' => $ctx->userId]
+                 'confirmed' => $v['is_confirmed'] ? 1 : 0, 'laser' => self::laserFlag($v['category'], (bool) $v['is_laser']), 'by1' => $ctx->userId, 'by2' => $ctx->userId]
             );
             Database::execute(
                 'INSERT INTO price_history (price_item_id, old_price, new_price, changed_at, changed_by, reason) VALUES (:id, NULL, :p, UTC_TIMESTAMP(3), :by, :r)',
@@ -88,6 +89,7 @@ final class PriceController
             ->decimal('unit_price', true, 0, 100000000)
             ->bool('is_confirmed', true)
             ->bool('is_active', true)
+            ->bool('is_laser', false)
             ->string('reason', false, 255)
             ->int('row_version', true, 1)
             ->validate();
@@ -95,18 +97,19 @@ final class PriceController
         if ($priceChanged && $v['reason'] === null) {
             throw HttpException::validation(['reason' => 'Give a reason for the price change.']);
         }
+        $laser = self::laserFlag($v['category'] ?? $item['category'], array_key_exists('is_laser', $request->all()) ? (bool) $v['is_laser'] : $item['is_laser']);
         // Bills copy the description and price, so moving an item to another category leaves old bills as they were.
         $category = $v['category'] ?? $item['category'];
         if (Database::value('SELECT 1 FROM price_items WHERE category = :cat AND name = :n AND id <> :id', ['cat' => $category, 'n' => $v['name'], 'id' => $item['id']])) {
             throw HttpException::validation(['name' => 'An item with this name already exists in the category.']);
         }
 
-        Database::transaction(function () use ($v, $item, $ctx, $priceChanged, $category): void {
+        Database::transaction(function () use ($v, $item, $ctx, $priceChanged, $category, $laser): void {
             $updated = Database::execute(
-                'UPDATE price_items SET category = :cat, name = :name, unit_price = :price, is_confirmed = :confirmed, is_active = :active,
+                'UPDATE price_items SET category = :cat, name = :name, unit_price = :price, is_confirmed = :confirmed, is_laser = :laser, is_active = :active,
                         updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
                   WHERE id = :id AND row_version = :version',
-                ['cat' => $category, 'name' => $v['name'], 'price' => $v['unit_price'], 'confirmed' => $v['is_confirmed'] ? 1 : 0, 'active' => $v['is_active'] ? 1 : 0,
+                ['cat' => $category, 'name' => $v['name'], 'price' => $v['unit_price'], 'confirmed' => $v['is_confirmed'] ? 1 : 0, 'laser' => $laser, 'active' => $v['is_active'] ? 1 : 0,
                  'by' => $ctx->userId, 'id' => $item['id'], 'version' => $v['row_version']]
             );
             if ($updated === 0) {
@@ -121,7 +124,7 @@ final class PriceController
         });
 
         $after = $this->find($item['id']);
-        $keys = ['category', 'name', 'unit_price', 'is_confirmed', 'is_active'];
+        $keys = ['category', 'name', 'unit_price', 'is_confirmed', 'is_laser', 'is_active'];
         $changes = Audit::diff(array_intersect_key($item, array_flip($keys)), array_intersect_key($after, array_flip($keys)));
         if ($priceChanged) {
             $changes['reason'] = $v['reason'];
@@ -148,10 +151,16 @@ final class PriceController
         ], $rows)];
     }
 
+    /** Only an investigation can ask for a laser type when it is booked. */
+    private static function laserFlag(string $category, bool $isLaser): int
+    {
+        return $category === 'investigation' && $isLaser ? 1 : 0;
+    }
+
     private function find(int $id): ?array
     {
         $row = Database::one(
-            'SELECT p.id, p.code, p.category, p.name, p.unit_price, p.currency, p.is_confirmed, p.is_active, p.updated_at, p.row_version,
+            'SELECT p.id, p.code, p.category, p.name, p.unit_price, p.currency, p.is_confirmed, p.is_laser, p.is_active, p.updated_at, p.row_version,
                     TRIM(CONCAT_WS(" ", u.first_name, u.last_name)) AS updated_by_name
                FROM price_items p LEFT JOIN users u ON u.id = p.updated_by WHERE p.id = :id',
             ['id' => $id]
@@ -169,6 +178,7 @@ final class PriceController
             'unit_price' => (float) $r['unit_price'],
             'currency' => $r['currency'],
             'is_confirmed' => (bool) $r['is_confirmed'],
+            'is_laser' => (bool) $r['is_laser'],
             'is_active' => (bool) $r['is_active'],
             'updated_at' => Format::utc($r['updated_at']),
             'updated_by' => $r['updated_by_name'] ?: null,

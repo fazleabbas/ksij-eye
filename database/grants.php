@@ -18,6 +18,7 @@ return [
     'user_sessions'     => ['SELECT', 'INSERT', 'UPDATE'],
     'sequences'         => ['SELECT', 'INSERT', 'UPDATE'],
     'settings'          => ['SELECT', 'UPDATE'],
+    'backup_runs'       => ['SELECT'],   // written by bin/backup.php
     'price_items'       => ['SELECT', 'INSERT', 'UPDATE'],
     'lookup_values'     => ['SELECT', 'INSERT', 'UPDATE'],
 

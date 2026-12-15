@@ -78,6 +78,9 @@ run "paediatric va"           node paediatric-va.mjs
 run "paediatric va browser"   node paediatric-va-browser.mjs
 run "efd receipts api"       node efd.mjs
 run "efd receipts browser"   node efd-browser.mjs
+run "client requests dec"     node client-requests-dec.mjs
+run "client requests dec browser" node client-requests-dec-browser.mjs
+run "backups"                 node backup.mjs
 run "all screens"         node smoke-modules.mjs
 
 if [ -n "$FAILED" ]; then printf "\nSuites that failed or crashed:%b\n" "$FAILED"; exit 1; fi

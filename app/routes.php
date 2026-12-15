@@ -68,6 +68,7 @@ return static function (Router $r): void {
     // System settings
     $r->add('GET', '/settings', [SettingsController::class, 'index'],  'settings.view');
     $r->add('PUT', '/settings', [SettingsController::class, 'update'], 'settings.manage');
+    $r->add('GET', '/settings/backups', [SettingsController::class, 'backups'], 'settings.view');
     $r->add('GET', '/settings/registration-number', [SettingsController::class, 'registrationNumber'],       'settings.view');
     $r->add('PUT', '/settings/registration-number', [SettingsController::class, 'updateRegistrationNumber'], 'settings.manage');
     $r->add('PUT', '/settings/paper-file-number',   [SettingsController::class, 'updatePaperMax'],            'settings.manage');

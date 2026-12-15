@@ -47,6 +47,7 @@ async function loadPriceList() {
         <td style="text-align:right;font-family:var(--font-mono);font-weight:600;white-space:nowrap">${KSI.fmtMoney(item.unit_price)}</td>
         <td><div class="badge-list">
           ${item.is_confirmed ? '<span class="badge badge-complete">Confirmed</span>' : '<span class="badge badge-warn">Unconfirmed</span>'}
+          ${item.is_laser ? '<span class="badge badge-normal">Laser</span>' : ''}
           ${item.is_active ? '' : '<span class="badge badge-cancelled">Inactive</span>'}
         </div></td>
         <td style="font-size:12px;color:var(--text-3);white-space:nowrap">
@@ -82,12 +83,20 @@ function openPriceModal(itemId = null) {
   field('name').value = item?.name || '';
   field('unit_price').value = item ? item.unit_price : '';
   field('is_confirmed').checked = !!item?.is_confirmed;
+  field('is_laser').checked = !!item?.is_laser;
+  priceCategoryChanged();
   field('is_active').checked = item ? item.is_active : true;
   field('reason').value = '';
   document.getElementById('price-item-active-wrap').style.display = item ? '' : 'none';
   document.getElementById('price-item-reason-group').style.display = item ? '' : 'none';
   openModal('modal-price-item');
   setTimeout(() => (item ? field('unit_price') : field('code')).focus(), 50);
+}
+
+/** Laser is asked for investigations only. */
+function priceCategoryChanged() {
+  document.getElementById('price-item-laser-wrap').style.display =
+    document.getElementById('price-item-category').value === 'investigation' ? '' : 'none';
 }
 
 async function savePrice() {
@@ -100,6 +109,7 @@ async function savePrice() {
     unit_price: field('unit_price').value.trim(),
     category: field('category').value,
     is_confirmed: field('is_confirmed').checked,
+    is_laser: field('is_laser').checked,
   };
   if (item) {
     Object.assign(body, { is_active: field('is_active').checked, reason: field('reason').value.trim(), row_version: item.row_version });

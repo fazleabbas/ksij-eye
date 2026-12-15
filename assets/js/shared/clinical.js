@@ -79,6 +79,15 @@ function clFormat(value, format) {
   return String(value);
 }
 
+/**
+ * A lens power to read, not to type: always signed, two decimals, with a full-width minus that
+ * does not get lost in print (-2 → "−2.00", 2 → "+2.00").
+ */
+function clPower(value) {
+  if (value == null || value === '') return '—';
+  return clFormat(value, 'dioptre').replace('-', '−');
+}
+
 function clSelectOptions(values, placeholder = '—') {
   return `<option value="">${KSI.esc(placeholder)}</option>`
     + values.map(v => `<option value="${KSI.esc(v)}">${KSI.esc(v)}</option>`).join('');
@@ -552,7 +561,7 @@ const CL_REFRACTION_KINDS = [['final', 'Final'], ['dry_ark', 'Dry / ARK'], ['cyc
 
 /** Refractions in a small table; further spectacle prescriptions (extra) follow the final one, by label. */
 function clRefractionTable(refractions, extra = [], finalLabel = null) {
-  const d = v => (v == null ? '—' : clFormat(v, 'dioptre'));
+  const d = v => `<span class="lens-power">${KSI.esc(clPower(v))}</span>`;
   const rows = CL_REFRACTION_KINDS
     .filter(([kind]) => Object.values(refractions?.[kind] || {}).some(v => v != null))
     .map(([kind, label]) => [kind === 'final' && finalLabel ? `${label} — ${finalLabel}` : label, refractions[kind]]);

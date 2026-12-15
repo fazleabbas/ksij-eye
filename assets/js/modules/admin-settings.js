@@ -16,7 +16,7 @@ const SETTING_META = {
 };
 
 function renderSettingsUsersModule() {
-  const allowed = { staff: KSI.can('users.view'), departments: true, designations: true, security: true, clinical: KSI.can('catalogues.manage') };
+  const allowed = { staff: KSI.can('users.view'), departments: true, designations: true, security: true, backups: true, clinical: KSI.can('catalogues.manage') };
   document.querySelectorAll('#module-settings-users .tab-btn[data-tab]').forEach(btn => {
     btn.style.display = allowed[btn.dataset.tab] ? '' : 'none';
   });
@@ -26,7 +26,7 @@ function renderSettingsUsersModule() {
 function switchSettingsTab(tab) {
   SETTINGS_UI.tab = tab;
   document.querySelectorAll('#module-settings-users .tab-btn[data-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
-  ['staff', 'departments', 'designations', 'security', 'clinical'].forEach(name => {
+  ['staff', 'departments', 'designations', 'security', 'backups', 'clinical'].forEach(name => {
     document.getElementById(`su-panel-${name}`).style.display = name === tab ? '' : 'none';
   });
   const [label, permission] = {
@@ -34,11 +34,12 @@ function switchSettingsTab(tab) {
     departments: ['Add Department', 'settings.manage'],
     designations: ['Add Designation', 'settings.manage'],
     security: [null, null],
+    backups: [null, null],
     clinical: ['Add Entry', 'catalogues.manage'],
   }[tab];
   document.getElementById('su-add-label').textContent = label || '';
   document.getElementById('su-add-btn').style.display = label && KSI.can(permission) ? '' : 'none';
-  ({ staff: loadStaffRegister, departments: loadDepartments, designations: loadDesignations, security: loadSystemSettings, clinical: () => catLoad() })[tab]();
+  ({ staff: loadStaffRegister, departments: loadDepartments, designations: loadDesignations, security: loadSystemSettings, backups: loadBackups, clinical: () => catLoad() })[tab]();
 }
 
 function settingsAddClicked() {
@@ -88,6 +89,30 @@ async function loadStaffRegister() {
     document.getElementById('su-users-count').textContent = `${users.length} staff member${users.length === 1 ? '' : 's'}`;
   } catch (error) {
     admTableMessage('su-users-tbody', 9, error.message);
+  }
+}
+
+// ── Backups (read only: they run on the server) ──
+async function loadBackups() {
+  const box = document.getElementById('su-backup-status');
+  box.innerHTML = '';
+  admTableMessage('su-backups-tbody', 5, 'Loading backups…');
+  try {
+    const data = await KSI.get('settings/backups');
+    const last = data.last_good;
+    box.innerHTML = data.problem
+      ? `<div class="alert alert-warning" style="margin-bottom:14px"><strong>${KSI.esc(data.problem)}</strong>${last ? ` Last good backup: ${KSI.fmtDateTime(last.started_at)}.` : ''}</div>`
+      : `<div class="alert alert-info" style="margin-bottom:14px">Backups are up to date. Last good backup: <strong>${KSI.fmtDateTime(last.started_at)}</strong>.</div>`;
+    const badge = { ok: ['complete', 'Good'], warning: ['warn', 'Copy missing'], failed: ['cancelled', 'Failed'], running: ['pending', 'Running'] };
+    document.getElementById('su-backups-tbody').innerHTML = data.runs.map(r => `<tr>
+      <td style="white-space:nowrap">${KSI.fmtDateTime(r.started_at)}${r.file_name ? `<div class="sub-text">${KSI.esc(r.file_name)}</div>` : ''}</td>
+      <td><span class="badge badge-${badge[r.status][0]}">${badge[r.status][1]}</span>${r.message ? `<div class="sub-text">${KSI.esc(r.message)}</div>` : ''}</td>
+      <td>${r.size_bytes === null ? '—' : uiFileSize(r.size_bytes)}</td>
+      <td>${r.patient_files ?? '—'}</td>
+      <td>${r.copies.map(c => `<div>${c.ok ? '✓' : '✗'} ${KSI.esc(c.place)}${c.ok ? '' : `<span class="muted-note"> — ${KSI.esc(c.error || '')}</span>`}</div>`).join('') || '—'}</td>
+    </tr>`).join('') || '<tr class="table-state"><td colspan="5">No backup has run yet.</td></tr>';
+  } catch (error) {
+    admTableMessage('su-backups-tbody', 5, error.message);
   }
 }
 

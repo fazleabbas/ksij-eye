@@ -246,7 +246,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">Category <span class="required">*</span></label>
-          <select class="form-select" id="price-item-category" data-field="category"></select>
+          <select class="form-select" id="price-item-category" data-field="category" onchange="priceCategoryChanged()"></select>
         </div>
         <div class="form-group col-2">
           <label class="form-label">Item Name <span class="required">*</span></label>
@@ -258,6 +258,7 @@
         </div>
         <div class="form-group" style="justify-content:flex-end">
           <label class="ur-perm-check"><input type="checkbox" data-field="is_confirmed"> <span>Confirmed by finance</span></label>
+          <label class="ur-perm-check" id="price-item-laser-wrap"><input type="checkbox" data-field="is_laser"> <span>Laser therapy — ask for the laser type (Retina, SLT…) when booking</span></label>
           <label class="ur-perm-check" id="price-item-active-wrap"><input type="checkbox" data-field="is_active"> <span>Active</span></label>
         </div>
         <div class="form-group col-2" id="price-item-reason-group">

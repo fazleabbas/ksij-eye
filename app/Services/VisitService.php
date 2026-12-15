@@ -9,7 +9,7 @@ use App\Core\Format;
 use App\Core\Http\HttpException;
 use App\Core\Settings;
 
-/** Visit rules: fees and free follow-ups, queue status changes (with history), cancellation. */
+/** Visit rules: fees and free return visits, queue status changes (with history), cancellation. */
 final class VisitService
 {
     public const SUB_TYPES = [
@@ -51,9 +51,10 @@ final class VisitService
 
     /**
      * The bill a new visit would raise.
-     * Follow-ups are free when the patient paid for a consultation within the configured window;
-     * the window counts from a paid consultation, so free follow-ups never extend it.
-     * A fast-track follow-up is never free: the patient pays the full fast-track price.
+     * A returning patient is free within the configured window of the last visit they paid for,
+     * whichever visit type Reception picks. It counts from any paid visit (consultation or
+     * follow-up) and never from a free one, so free visits do not extend it.
+     * Fast track is never free: the patient pays the full fast-track price.
      */
     public static function quote(int $patientId, string $visitType, string $subType, string $destination, ?int $investigationItemId, bool $fastTrack = false): array
     {
@@ -69,17 +70,17 @@ final class VisitService
         $item = self::priceItem($visitType === 'follow_up' && $fastTrack ? self::FOLLOW_UP_FAST_TRACK_CODE : self::CONSULTATION_PRICE_CODES[$subType]);
 
         $days = Settings::int('visits.revisit_exemption_days', 14);
-        if ($visitType === 'follow_up' && !$fastTrack && $days > 0) {
+        if (!$fastTrack && $subType !== 'fast_track' && $days > 0) {
             $paid = Database::one(
                 "SELECT v.visit_no, v.visit_date
                    FROM bills b JOIN visits v ON v.id = b.visit_id
-                  WHERE b.patient_id = :p AND b.bill_type = 'consultation' AND v.visit_type = 'consultation'
+                  WHERE b.patient_id = :p AND b.bill_type = 'consultation'
                     AND b.status IN ('paid', 'partially_refunded') AND b.net_amount > 0 AND v.visit_date >= :since
                   ORDER BY v.visit_date DESC, v.id DESC LIMIT 1",
                 ['p' => $patientId, 'since' => Format::localToday(-$days)]
             );
             if ($paid !== null) {
-                return self::quoteResult('consultation', $item, true, "Free follow-up: within $days days of paid consultation {$paid['visit_no']}");
+                return self::quoteResult('consultation', $item, true, "Free return visit: within $days days of paid visit {$paid['visit_no']}");
             }
         }
         return self::quoteResult('consultation', $item, false, null);
