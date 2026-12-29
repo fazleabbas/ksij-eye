@@ -39,16 +39,17 @@ final class ApprovalService
         ?int $bookingId = null,
         ?int $opticalOrderId = null,
         ?int $theatreBookingId = null,
+        ?int $sponsorId = null,
     ): array {
         $key = Format::localDateKey();
         $number = sprintf('APR-%s-%03d', $key, Sequence::next("approval:$key"));
         $id = Database::insert(
             'INSERT INTO approval_requests (approval_no, type, status, patient_id, bill_id, refund_id, booking_id, optical_order_id, theatre_booking_id, requested_amount,
-                                            discount_type, sponsor, request_remarks_enc, requested_at, requested_by)
-             VALUES (:no, :type, :status, :patient, :bill, :refund, :booking, :optical, :theatre, :amount, :dtype, :sponsor, :remarks, UTC_TIMESTAMP(3), :by)',
+                                            discount_type, sponsor, sponsor_id, request_remarks_enc, requested_at, requested_by)
+             VALUES (:no, :type, :status, :patient, :bill, :refund, :booking, :optical, :theatre, :amount, :dtype, :sponsor, :sponsor_id, :remarks, UTC_TIMESTAMP(3), :by)',
             [
                 'no' => $number, 'type' => $type, 'status' => 'pending', 'patient' => $patientId, 'bill' => $billId,
-                'refund' => $refundId, 'booking' => $bookingId, 'optical' => $opticalOrderId, 'theatre' => $theatreBookingId, 'amount' => $amount, 'dtype' => $discountType, 'sponsor' => $sponsor,
+                'refund' => $refundId, 'booking' => $bookingId, 'optical' => $opticalOrderId, 'theatre' => $theatreBookingId, 'amount' => $amount, 'dtype' => $discountType, 'sponsor' => $sponsor, 'sponsor_id' => $sponsorId,
                 'remarks' => $remarks === null ? null : Crypto::encrypt($remarks, 'approval_requests.request_remarks'),
                 'by' => $userId,
             ]
@@ -195,12 +196,24 @@ final class ApprovalService
             throw HttpException::validation(['approved_amount' => 'The discount cannot exceed the amount due.']);
         }
         $fullyWaived = $remaining - $amount <= 0.004;
+        // An Invoice Discount is owed by its sponsor, so it is kept apart from what was given up. On a bill
+        // with both, discount_type names the real discount and discount_sponsor the sponsor being invoiced.
+        $invoiced = SponsorInvoiceService::isInvoiceType($request['discount_type']);
+        $sponsorId = BillingService::optionalId($request['sponsor_id']);
+        if ($invoiced) {
+            SponsorInvoiceService::assertBillTakes($bill, $sponsorId);
+        }
+        $givenUp = (float) $bill['discount_amount'] - (float) $bill['sponsor_amount'] > 0.004;
+        $invoicedBefore = (float) $bill['sponsor_amount'] > 0;
         Database::execute(
-            'UPDATE bills SET discount_amount = discount_amount + :amount, discount_type = :type, discount_sponsor = :sponsor, status = :status,
+            'UPDATE bills SET discount_amount = discount_amount + :amount, sponsor_amount = sponsor_amount + :invoiced,
+                    sponsor_id = COALESCE(:sponsor_id, sponsor_id), discount_type = :type, discount_sponsor = :sponsor, status = :status,
                     updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
               WHERE id = :id',
             [
-                'amount' => round($amount, 2), 'type' => $request['discount_type'], 'sponsor' => $request['sponsor'],
+                'amount' => round($amount, 2), 'invoiced' => $invoiced ? round($amount, 2) : 0, 'sponsor_id' => $invoiced ? $sponsorId : null,
+                'type' => $invoiced && $givenUp ? $bill['discount_type'] : $request['discount_type'],
+                'sponsor' => !$invoiced && $invoicedBefore ? $bill['discount_sponsor'] : $request['sponsor'],
                 'status' => $fullyWaived ? 'exempted' : 'pending', 'by' => $ctx->userId, 'id' => (int) $bill['id'],
             ]
         );

@@ -861,9 +861,9 @@ final class OpticalService
     // ─── Discount and cancellation ───────────────────────────────────────
 
     /** A discount on the spectacle bill, decided by an administrator. */
-    public static function requestDiscount(int $id, float $amount, string $discountType, ?string $sponsor, string $remarks, AuthContext $ctx): array
+    public static function requestDiscount(int $id, float $amount, string $discountType, ?string $sponsor, ?int $sponsorId, string $remarks, AuthContext $ctx): array
     {
-        return Database::transaction(function () use ($id, $amount, $discountType, $sponsor, $remarks, $ctx): array {
+        return Database::transaction(function () use ($id, $amount, $discountType, $sponsor, $sponsorId, $remarks, $ctx): array {
             $order = self::lock($id);
             if ($order['bill_id'] === null) {
                 throw HttpException::conflict('no_bill', 'This order has no bill to discount.');
@@ -876,8 +876,10 @@ final class OpticalService
             if ($amount <= 0 || $amount > $due + 0.001) {
                 throw HttpException::validation(['amount' => 'Ask for more than zero and no more than the amount due.']);
             }
+            $chosen = SponsorInvoiceService::forRequest($discountType, $sponsorId, $sponsor, $bill);
             $approval = ApprovalService::create(
-                'discount', $order['patient_id'] === null ? null : (int) $order['patient_id'], (int) $bill['id'], null, $amount, $discountType, $sponsor, $remarks, $ctx->userId
+                'discount', $order['patient_id'] === null ? null : (int) $order['patient_id'], (int) $bill['id'], null, $amount, $discountType, $chosen['name'], $remarks, $ctx->userId,
+                sponsorId: $chosen['id']
             );
             Database::execute(
                 "UPDATE bills SET status = 'discount_requested', updated_at = UTC_TIMESTAMP(3), updated_by = :by, row_version = row_version + 1
@@ -938,7 +940,7 @@ final class OpticalService
         Database::execute("UPDATE optical_waiting_pairs SET status = 'waiting', order_id = NULL WHERE order_id = :o AND status = 'ordered'", ['o' => $orderId]);
         if ($order['bill_id'] !== null) {
             $bill = BillingService::lockBill((int) $order['bill_id']);
-            if (in_array($bill['status'], ['pending', 'discount_requested'], true)) {
+            if (BillingService::cancelledWithService($bill)) {
                 Database::execute(
                     "UPDATE bills SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(3), cancelled_by = :by,
                             updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1 WHERE id = :id",

@@ -41,6 +41,8 @@ return static function (PDO $pdo): void {
         ['refunds.view', 'Cashier', 'View refund requests'],
         ['refunds.request', 'Cashier', 'Request refunds'],
         ['refunds.payout', 'Cashier', 'Record approved refunds as paid out'],
+        // Not given to any role but Admin by default: an administrator grants it.
+        ['sponsor_invoices.manage', 'Cashier', 'Mark sponsor invoices as paid, undo it, and correct the sponsor of a bill'],
 
         ['approvals.view', 'Approvals', 'View approval requests'],
         ['approvals.decide', 'Approvals', 'Approve or reject requests'],

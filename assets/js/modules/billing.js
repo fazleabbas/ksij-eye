@@ -527,6 +527,8 @@ async function csOpenDiscount() {
   if (!bill) return;
   try {
     if (!CASH_UI.discountTypes) CASH_UI.discountTypes = (await KSI.get('reference/lookups', { list: 'discount_type' })).values;
+    // Asked for each time, so a sponsor an administrator has just added is there.
+    CASH_UI.sponsors = (await KSI.get('reference/lookups', { list: 'discount_sponsor' })).values;
   } catch (error) {
     showToast('Cannot open form', error.message, 'error');
     return;
@@ -536,12 +538,21 @@ async function csOpenDiscount() {
   KSI.clearFieldErrors(form);
   document.getElementById('dr-type').innerHTML = '<option value="">Select type…</option>'
     + CASH_UI.discountTypes.map(t => `<option value="${KSI.esc(t.value)}">${KSI.esc(t.label)}</option>`).join('');
+  siFillSponsors('dr-sponsor-id', 'dr-sponsor-note', CASH_UI.sponsors.map(s => ({ id: s.id, name: s.label })));
+  csDiscountTypeChanged();
   document.getElementById('dr-details').innerHTML = csBillFields(bill);
   document.getElementById('dr-amount').max = bill.net_amount;
   uiDocsMount('dr-doc', 'dr-docs', bill.patient?.id);
   csRecalcDiscount();
   closeModal('modal-process-payment');
   openModal('modal-discount');
+}
+
+/** An Invoice Discount is paid later by a sponsor from the list; other discounts keep the free text. */
+function csDiscountTypeChanged() {
+  const invoice = document.getElementById('dr-type').value === 'Invoice Discount';
+  document.getElementById('dr-sponsor-list-group').style.display = invoice ? '' : 'none';
+  document.getElementById('dr-sponsor-text-group').style.display = invoice ? 'none' : '';
 }
 
 function csRecalcDiscount() {
@@ -561,6 +572,7 @@ async function csSubmitDiscount() {
     discount_type: document.getElementById('dr-type').value,
     amount: document.getElementById('dr-amount').value,
     sponsor: document.getElementById('dr-sponsor').value.trim(),
+    sponsor_id: Number(document.getElementById('dr-sponsor-id').value) || null,
     remarks: document.getElementById('dr-remarks').value.trim(),
     row_version: bill.row_version,
   };

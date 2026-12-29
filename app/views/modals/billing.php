@@ -64,13 +64,18 @@
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label" for="dr-type">Discount Type <span class="required">*</span></label>
-          <select class="form-select" id="dr-type" data-field="discount_type"></select>
+          <select class="form-select" id="dr-type" data-field="discount_type" onchange="csDiscountTypeChanged()"></select>
         </div>
         <div class="form-group">
           <label class="form-label" for="dr-amount">Discount Amount (TZS) <span class="required">*</span></label>
           <input class="form-input" type="number" min="1" step="1" id="dr-amount" data-field="amount" inputmode="numeric" oninput="csRecalcDiscount()">
         </div>
-        <div class="form-group">
+        <div class="form-group" id="dr-sponsor-list-group" style="display:none">
+          <label class="form-label" for="dr-sponsor-id">Sponsor <span class="required">*</span></label>
+          <select class="form-select" id="dr-sponsor-id" data-field="sponsor_id"></select>
+          <div class="muted-note" id="dr-sponsor-note"></div>
+        </div>
+        <div class="form-group" id="dr-sponsor-text-group">
           <label class="form-label" for="dr-sponsor">Sponsor / Authority</label>
           <input class="form-input" id="dr-sponsor" data-field="sponsor" maxlength="150" placeholder="Organisation or person">
         </div>
@@ -254,6 +259,88 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" type="button" onclick="closeModal('modal-refund-payout')">Back</button>
       <button class="btn btn-primary" type="button" id="po-confirm" onclick="rfConfirmPayout()">Record Payout</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SPONSOR INVOICE ══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-sponsor-invoice">
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="si-title">Invoice</div>
+        <div class="modal-subtitle" id="si-subtitle"></div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeModal('modal-sponsor-invoice')" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="si-summary"></div>
+      <div class="table-wrap" style="margin-top:12px">
+        <table>
+          <thead><tr><th>Date</th><th>Patient</th><th>File no.</th><th>Bill</th><th>Service</th><th style="text-align:right">Amount</th><th>Status</th><th id="si-change-head">Sponsor</th></tr></thead>
+          <tbody id="si-bills"></tbody>
+        </table>
+      </div>
+      <div id="si-payments"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" onclick="closeModal('modal-sponsor-invoice')">Close</button>
+      <button class="btn btn-primary" type="button" id="si-pay-btn" onclick="siOpenPay()">Mark as Paid</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-sponsor-pay">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">Mark Invoice as Paid</div>
+        <div class="modal-subtitle" id="sp-subtitle"></div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeModal('modal-sponsor-pay')" aria-label="Close">&times;</button>
+    </div>
+    <form class="modal-body" id="sp-form" novalidate onsubmit="event.preventDefault();siConfirmPay()">
+      <div class="payment-panel"><div class="pp-grid" id="sp-details"></div></div>
+      <div class="form-group" style="margin-top:14px">
+        <label class="form-label" for="sp-date">Date Received <span class="required">*</span></label>
+        <input class="form-input" type="date" id="sp-date" data-field="paid_on">
+        <div class="muted-note">The reports count the money on this day.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="sp-method">Method <span class="required">*</span></label>
+        <select class="form-select" id="sp-method" data-field="method"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="sp-reference">Reference</label>
+        <input class="form-input" id="sp-reference" data-field="reference" maxlength="60" autocomplete="off" placeholder="Transfer, cheque or transaction number (not needed for cash)">
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" onclick="closeModal('modal-sponsor-pay')">Back</button>
+      <button class="btn btn-primary" type="button" id="sp-confirm" onclick="siConfirmPay()">Mark as Paid</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-sponsor-undo">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">Undo Payment</div>
+        <div class="modal-subtitle" id="su-subtitle"></div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeModal('modal-sponsor-undo')" aria-label="Close">&times;</button>
+    </div>
+    <form class="modal-body" id="su-form" novalidate onsubmit="event.preventDefault();siConfirmUndo()">
+      <div class="alert alert-warning" style="margin-bottom:12px">The bills become owed again, and the money is taken out of the reports for the day it was recorded on.</div>
+      <div class="form-group">
+        <label class="form-label" for="su-reason">Reason <span class="required">*</span></label>
+        <input class="form-input" id="su-reason" data-field="reason" maxlength="255" autocomplete="off">
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" onclick="closeModal('modal-sponsor-undo')">Back</button>
+      <button class="btn btn-danger" type="button" id="su-confirm" onclick="siConfirmUndo()">Undo Payment</button>
     </div>
   </div>
 </div>

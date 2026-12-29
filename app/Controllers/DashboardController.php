@@ -80,10 +80,7 @@ final class DashboardController
             ];
             $tiles[] = [
                 'label' => 'Collected today',
-                'value' => round((float) Database::value(
-                    'SELECT COALESCE(SUM(amount), 0) FROM payments WHERE voided_at IS NULL AND received_at >= :from AND received_at < :to',
-                    $range
-                ), 2),
+                'value' => \App\Services\MoneyReceived::total(Format::localToday(), Format::localToday()),
                 'money' => true,
                 'module' => 'cashier-history',
             ];

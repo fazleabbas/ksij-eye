@@ -73,10 +73,15 @@
         </div>
         <div class="form-group" data-field="discount_type">
           <label class="form-label" for="opt-discount-type">Type <span class="required">*</span></label>
-          <select class="form-select" id="opt-discount-type"></select>
+          <select class="form-select" id="opt-discount-type" onchange="optDiscountTypeChanged()"></select>
         </div>
       </div>
-      <div class="form-group" data-field="sponsor">
+      <div class="form-group" data-field="sponsor_id" id="opt-discount-sponsor-list" style="display:none">
+        <label class="form-label" for="opt-discount-sponsor-id">Sponsor <span class="required">*</span></label>
+        <select class="form-select" id="opt-discount-sponsor-id"></select>
+        <div class="muted-note" id="opt-discount-sponsor-note"></div>
+      </div>
+      <div class="form-group" data-field="sponsor" id="opt-discount-sponsor-text">
         <label class="form-label" for="opt-discount-sponsor">Sponsor</label>
         <input class="form-input" id="opt-discount-sponsor" maxlength="150" placeholder="Who is covering it, if anyone">
       </div>

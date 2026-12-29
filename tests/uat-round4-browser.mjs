@@ -115,7 +115,7 @@ const fin = await evaluate(`({
   scheme: document.getElementById('rp-scheme').style.display, age: document.getElementById('rp-max-age').style.display,
 })`);
 equal('the Financial Summary shows its summary and both discount tables', fin.tables,
-  ['Collected by category and item — VIP and normal', 'Discounts by scheme', 'Discounted bills']);
+  ['Collected by category and item — VIP and normal', 'Sponsor invoices', 'Discounts by scheme', 'Discounted bills']);
 check('with the discount scheme and age filters', fin.scheme === '' && fin.age === '');
 await shot('financial-summary-discounts', SHOTS);
 await evaluate(`(() => { document.getElementById('rp-type').value = 'reception'; rpTypeChanged(); })()`);

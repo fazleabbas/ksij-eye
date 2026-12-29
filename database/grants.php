@@ -30,6 +30,7 @@ return [
     'bills'                 => ['SELECT', 'INSERT', 'UPDATE'],
     'payments'              => ['SELECT', 'INSERT', 'UPDATE'],
     'refunds'               => ['SELECT', 'INSERT', 'UPDATE'],
+    'sponsor_payments'      => ['SELECT', 'INSERT', 'UPDATE'],   // sponsor invoices marked paid (undone, never deleted)
     'efd_prints'            => ['SELECT', 'INSERT'],   // fiscal receipt files handed out (append-only)
     'approval_requests'     => ['SELECT', 'INSERT', 'UPDATE'],
 

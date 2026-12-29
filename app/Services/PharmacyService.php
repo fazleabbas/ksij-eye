@@ -595,12 +595,14 @@ final class PharmacyService
                 'SELECT COALESCE(SUM((quantity - dispensed_qty) * unit_price), 0) FROM pharmacy_order_items WHERE order_id = :o',
                 ['o' => $id]
             );
+            $anyHandedOver = Database::value('SELECT COALESCE(SUM(dispensed_qty), 0) FROM pharmacy_order_items WHERE order_id = :o', ['o' => $id]);
             $refundId = null;
             if ($order['bill_id'] !== null && $outstandingValue > 0) {
                 $bill = BillingService::lockBill((int) $order['bill_id']);
                 if (in_array($bill['status'], ['paid', 'partially_refunded'], true)) {
                     $refundId = self::raiseRefund($bill, $outstandingValue, $reason, $ctx);
-                } elseif (in_array($bill['status'], ['pending', 'discount_requested'], true)) {
+                } elseif (in_array($bill['status'], ['pending', 'discount_requested'], true)
+                    || ((float) $anyHandedOver <= 0 && BillingService::cancelledWithService($bill))) {
                     Database::execute(
                         "UPDATE bills SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(3), cancelled_by = :by,
                                 updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1 WHERE id = :id",

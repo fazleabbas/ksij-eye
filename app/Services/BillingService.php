@@ -92,6 +92,16 @@ final class BillingService
             ?? throw HttpException::notFound('Bill not found.');
     }
 
+    /**
+     * Whether a bill is cancelled along with its service: nothing has been paid on it. A bill a sponsor was
+     * to pay in full counts too, or the sponsor would be invoiced for a service that never took place.
+     */
+    public static function cancelledWithService(array $bill): bool
+    {
+        return in_array($bill['status'], ['pending', 'discount_requested'], true)
+            || ($bill['status'] === 'exempted' && (float) $bill['sponsor_amount'] > 0 && $bill['sponsor_payment_id'] === null);
+    }
+
     /** Once a visit's bill is settled (paid or fully waived) the patient joins the destination queue. */
     public static function releaseVisit(?int $visitId, int $userId, string $note): void
     {

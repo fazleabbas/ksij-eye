@@ -12,6 +12,7 @@ const UI_LABELS = {
   visitType: { consultation: 'Consultation', follow_up: 'Follow-Up' },
   subType: { normal: 'Normal', fast_track: 'Fast Track', doctor_follow_up: 'Doctor Follow-Up', surgery_follow_up: 'Surgery Follow-Up' },
   destination: { doctor_room: 'Doctor Room', triage: 'Triage', investigation: 'Investigation', optometry: 'Optometry' },
+  invoiceStatus: { unpaid: 'Unpaid', part_paid: 'Partly Paid', paid: 'Paid' },
   billStatus: {
     pending: 'Pending', discount_requested: 'Discount Requested', cancellation_requested: 'Cancellation Requested',
     paid: 'Paid', exempted: 'Exempted', cancelled: 'Cancelled', refunded: 'Refunded', partially_refunded: 'Partly Refunded',
@@ -75,6 +76,7 @@ const UI_BADGES = {
     waiting_investigation: 'badge-waiting-inv', waiting_optometry: 'badge-waiting-doctor', waiting_ophthalmology: 'badge-waiting-doctor',
     in_progress: 'badge-in-progress', awaiting_services: 'badge-waiting-inv', completed: 'badge-complete', cancelled: 'badge-cancelled',
   },
+  invoiceStatus: { unpaid: 'badge-pending', part_paid: 'badge-discount-req', paid: 'badge-paid' },
   billStatus: {
     pending: 'badge-pending', discount_requested: 'badge-discount-req', cancellation_requested: 'badge-cancel-req', paid: 'badge-paid',
     exempted: 'badge-exempted', cancelled: 'badge-cancelled', refunded: 'badge-refund-req', partially_refunded: 'badge-refund-req',

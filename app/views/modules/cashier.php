@@ -192,3 +192,54 @@
       </div>
     </div>
 
+    <!-- ══ MODULE: CASHIER — SPONSOR INVOICES ═══════════════════════════ -->
+    <div id="module-sponsor-invoices" class="hidden">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Sponsor Invoices</div>
+          <div class="page-breadcrumb">
+            <span>Cashier</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="crumb-active">Sponsor Invoices</span>
+          </div>
+        </div>
+      </div>
+      <div class="section-padding">
+        <div class="stats-row" id="si-totals"></div>
+        <div class="card">
+          <div class="tab-bar" id="si-tabs" style="margin:0;padding:0 12px">
+            <button class="tab-btn active" data-tab="unpaid" onclick="siSwitchTab('unpaid')">Unpaid</button>
+            <button class="tab-btn" data-tab="paid" onclick="siSwitchTab('paid')">Paid</button>
+            <button class="tab-btn" data-tab="" onclick="siSwitchTab('')">All Invoices</button>
+          </div>
+          <div class="filters-bar">
+            <select class="filter-select" id="si-sponsor" onchange="siLoad()" title="Sponsor"></select>
+            <input type="month" class="filter-select" id="si-month" onchange="siLoad()" title="Month the bills were raised">
+            <button class="btn btn-secondary btn-sm" type="button" onclick="siClearFilters()">Clear</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:60px;text-align:center">Paid</th>
+                  <th>Sponsor</th>
+                  <th>Invoice</th>
+                  <th style="text-align:right">Patients</th>
+                  <th style="text-align:right">Bills</th>
+                  <th style="text-align:right">Invoiced</th>
+                  <th style="text-align:right">Paid</th>
+                  <th style="text-align:right">Owed</th>
+                  <th>Status</th>
+                  <th>Date Paid</th>
+                </tr>
+              </thead>
+              <tbody id="si-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-footer">
+            <span class="table-count" id="si-count">0 invoices</span>
+            <span class="muted-note">One invoice is all of a sponsor's Invoice Discount bills of one month.</span>
+          </div>
+        </div>
+      </div>
+    </div>

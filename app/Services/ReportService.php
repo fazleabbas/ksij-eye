@@ -124,6 +124,14 @@ final class ReportService
         return $vip;
     }
 
+    private const COLLECTED_HINT = 'Received in these dates, less refunds, plus sponsor payments.';
+
+    /** "2026-12" -> "December 2026" */
+    private static function monthName(string $month): string
+    {
+        return date('F Y', (int) strtotime("$month-01"));
+    }
+
     private static function money(mixed $value): float
     {
         return round((float) $value, 2);
@@ -134,33 +142,15 @@ final class ReportService
     /**
      * The cash sheet: one row per patient per day, with a money column for each kind of bill.
      * Columns follow the bill categories, so they always match what the clinic actually sells.
+     * A refund counts against the day it was paid out; a sponsor's payment has a row of its own.
      */
     private static function collections(string $from, string $to, array $filters): array
     {
-        $range = self::utcRange($from, $to);
         $types = array_column(Database::all('SELECT DISTINCT bill_type FROM bills ORDER BY bill_type'), 'bill_type');
         if ($types === []) {
             $types = ['consultation', 'investigation', 'optical', 'surgery', 'pharmacy', 'other'];
         }
-        $rows = Database::all(
-            "SELECT p.id AS patient_id, p.reg_no, p.first_name_enc, p.middle_name_enc, p.last_name_enc, p.gender,
-                    p.date_of_birth_enc, p.phone_enc,
-                    w.id AS walkin_id, w.walkin_no, w.name_enc AS walkin_name_enc, w.phone_enc AS walkin_phone_enc,
-                    w.gender AS walkin_gender, w.age_years,
-                    DATE(CONVERT_TZ(pay.received_at, '+00:00', '+03:00')) AS day,
-                    b.bill_type, b.gross_amount, b.discount_amount, b.net_amount, b.discount_type, b.discount_sponsor,
-                    b.description, pay.receipt_no, pay.method, pay.txn_ref,
-                    TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS cashier
-               FROM payments pay
-               JOIN bills b ON b.id = pay.bill_id
-               -- Counter sales are paid by walk-in customers, who are not patients; they still count.
-               LEFT JOIN patients p ON p.id = pay.patient_id
-               LEFT JOIN pharmacy_walkins w ON w.id = pay.walkin_id
-               JOIN users u ON u.id = pay.received_by
-              WHERE pay.voided_at IS NULL AND pay.received_at >= :from AND pay.received_at < :to
-              ORDER BY day DESC, COALESCE(p.reg_no, w.walkin_no)",
-            $range
-        );
+        $rows = MoneyReceived::fromPatients($from, $to);
         $vip = self::vipDays($from, $to);
         $sheet = [];
         foreach ($rows as $r) {
@@ -191,20 +181,28 @@ final class ReportService
                     'cashiers' => [],
                     'billed' => 0.0,
                     'discount' => 0.0,
+                    'invoiced' => 0.0,
+                    'refunded' => 0.0,
                     'collected' => 0.0,
+                    'is_sponsor' => false,
                 ];
                 foreach ($types as $type) {
                     $sheet[$key][$type] = 0.0;
                 }
             }
             $row = &$sheet[$key];
-            $row[$r['bill_type']] = self::money(($row[$r['bill_type']] ?? 0) + (float) $r['net_amount']);
-            $row['billed'] = self::money($row['billed'] + (float) $r['gross_amount']);
-            $row['discount'] = self::money($row['discount'] + (float) $r['discount_amount']);
-            $row['collected'] = self::money($row['collected'] + (float) $r['net_amount']);
+            $row[$r['bill_type']] = self::money(($row[$r['bill_type']] ?? 0) + (float) $r['amount']);
+            $row['collected'] = self::money($row['collected'] + (float) $r['amount']);
+            if ($r['kind'] === 'refund') {
+                $row['refunded'] = self::money($row['refunded'] - (float) $r['amount']);
+            } else {
+                $row['billed'] = self::money($row['billed'] + (float) $r['gross_amount']);
+                $row['discount'] = self::money($row['discount'] + (float) $r['discount_amount'] - (float) $r['sponsor_amount']);
+                $row['invoiced'] = self::money($row['invoiced'] + (float) $r['sponsor_amount']);
+            }
             $row['receipts'][$r['receipt_no']] = true;
-            if ($r['txn_ref']) {
-                $row['reference'][$r['txn_ref']] = true;
+            if ($r['reference']) {
+                $row['reference'][$r['reference']] = true;
             }
             if ($r['discount_type']) {
                 $row['tags'][$r['discount_type']] = true;
@@ -212,7 +210,7 @@ final class ReportService
             if ($r['discount_sponsor']) {
                 $row['sponsors'][$r['discount_sponsor']] = true;
             }
-            $row['details'][$r['description']] = true;
+            $row['details'][($r['kind'] === 'refund' ? 'Refund: ' : '') . $r['description']] = true;
             $row['cashiers'][$r['cashier']] = true;
             unset($row);
         }
@@ -223,7 +221,19 @@ final class ReportService
             }
             $out[] = $row;
         }
+        foreach (MoneyReceived::fromSponsors($from, $to) as $paid) {
+            $out[] = array_fill_keys($types, 0.0) + [
+                'date' => $paid['paid_on'], 'reg_no' => '', 'patient' => "Sponsor payment: {$paid['sponsor']}", 'gender' => '', 'age' => '', 'phone' => '', 'is_vip' => '',
+                'receipts' => '', 'reference' => (string) $paid['reference'], 'tags' => '', 'sponsors' => $paid['sponsor'],
+                'details' => 'Invoice of ' . self::monthName($paid['invoice_month']), 'cashiers' => $paid['recorded_by'],
+                'billed' => 0.0, 'discount' => 0.0, 'invoiced' => 0.0, 'refunded' => 0.0, 'collected' => self::money($paid['amount']), 'is_sponsor' => true,
+            ];
+        }
+        usort($out, static fn (array $a, array $b) => $b['date'] <=> $a['date']);
         $out = self::search($out, $filters['search'] ?? '', ['reg_no', 'patient', 'details']);
+        $sponsorRows = array_filter($out, static fn (array $row) => $row['is_sponsor']);
+        $patientRows = array_filter($out, static fn (array $row) => !$row['is_sponsor']);
+        $refunded = array_sum(array_column($patientRows, 'refunded'));
 
         $columns = [
             ['key' => 'date', 'label' => 'Date'],
@@ -238,10 +248,12 @@ final class ReportService
             $columns[] = ['key' => $type, 'label' => ucfirst($type), 'money' => true];
         }
         $columns = array_merge($columns, [
-            ['key' => 'billed', 'label' => 'Billed', 'money' => true],
+            ['key' => 'billed', 'label' => 'Value of bills paid', 'money' => true],
             ['key' => 'discount', 'label' => 'Discount', 'money' => true],
+            ['key' => 'invoiced', 'label' => 'Invoiced to sponsor', 'money' => true],
+            ['key' => 'refunded', 'label' => 'Refunded', 'money' => true],
             ['key' => 'collected', 'label' => 'Collected', 'money' => true],
-            ['key' => 'reference', 'label' => 'Lipa reference'],
+            ['key' => 'reference', 'label' => 'Reference'],
             ['key' => 'tags', 'label' => 'Discount type'],
             ['key' => 'sponsors', 'label' => 'Sponsor'],
             ['key' => 'details', 'label' => 'Details'],
@@ -250,10 +262,13 @@ final class ReportService
         ]);
         return [
             'kpis' => [
-                ['label' => 'Patient days', 'value' => count($out)],
-                ['label' => 'Billed', 'value' => self::money(array_sum(array_column($out, 'billed'))), 'money' => true],
-                ['label' => 'Discounts', 'value' => self::money(array_sum(array_column($out, 'discount'))), 'money' => true],
-                ['label' => 'Collected', 'value' => self::money(array_sum(array_column($out, 'collected'))), 'money' => true],
+                ['label' => 'Collected', 'value' => self::money(array_sum(array_column($out, 'collected'))), 'money' => true, 'hint' => self::COLLECTED_HINT],
+                ['label' => 'Received from patients', 'value' => self::money(array_sum(array_column($patientRows, 'collected')) + $refunded), 'money' => true],
+                ['label' => 'Refunds paid out', 'value' => self::money($refunded), 'money' => true],
+                ['label' => 'Sponsor payments', 'value' => self::money(array_sum(array_column($sponsorRows, 'collected'))), 'money' => true],
+                ['label' => 'Value of bills paid', 'value' => self::money(array_sum(array_column($out, 'billed'))), 'money' => true],
+                ['label' => 'Discounts on those bills', 'value' => self::money(array_sum(array_column($out, 'discount'))), 'money' => true],
+                ['label' => 'Patient days', 'value' => count($patientRows)],
             ],
             'columns' => $columns,
             'rows' => $out,
@@ -262,73 +277,133 @@ final class ReportService
 
     // ─── Financial summary ───────────────────────────────────────────────
 
+    /**
+     * Billed, discounts and what is owed follow the day the bill was raised; Collected follows the day the
+     * money moved (MoneyReceived), exactly as in Daily Collections. So a bill is listed when it was raised in
+     * the period, or when money for it was received or paid back in the period.
+     */
     private static function financial(string $from, string $to, array $filters): array
     {
         $range = self::utcRange($from, $to);
+        $moved = [];
+        $received = $refunded = $fromSponsors = 0.0;
+        foreach (MoneyReceived::fromPatients($from, $to) as $m) {
+            $moved[(int) $m['bill_id']]['patient'] = ($moved[(int) $m['bill_id']]['patient'] ?? 0.0) + (float) $m['amount'];
+            if ($m['kind'] === 'refund') {
+                $refunded -= (float) $m['amount'];
+            } else {
+                $received += (float) $m['amount'];
+            }
+        }
+        $sponsorPayments = [];
+        foreach (MoneyReceived::fromSponsors($from, $to) as $paid) {
+            $fromSponsors += (float) $paid['amount'];
+            $sponsorPayments[(int) $paid['id']] = $paid + ['vip' => 0.0, 'normal' => 0.0, 'bills' => 0];
+        }
+        if ($sponsorPayments !== []) {
+            [$in, $inParams] = Database::in('sp', array_keys($sponsorPayments));
+            foreach (Database::all("SELECT id, sponsor_amount FROM bills WHERE sponsor_payment_id IN ($in)", $inParams) as $b) {
+                $moved[(int) $b['id']]['sponsor'] = (float) $b['sponsor_amount'];
+            }
+        }
+        [$movedIn, $movedParams] = Database::in('mv', array_keys($moved));
         $bills = Database::all(
-            "SELECT b.id, b.bill_type, b.status, b.gross_amount, b.discount_amount, b.net_amount, b.paid_amount,
-                    b.description, b.created_at, b.patient_id,
+            "SELECT b.id, b.bill_no, b.bill_type, b.status, b.gross_amount, b.discount_amount, b.sponsor_amount, b.sponsor_id, b.sponsor_payment_id,
+                    b.net_amount, b.paid_amount, b.description, b.created_at, b.patient_id, s.label AS sponsor,
+                    (b.created_at >= :from AND b.created_at < :to) AS raised_now,
                     DATE(CONVERT_TZ(b.created_at, '+00:00', '+03:00')) AS day,
                     p.id AS patient_id_joined, p.reg_no, p.first_name_enc, p.middle_name_enc, p.last_name_enc,
                     p.gender, p.date_of_birth_enc, w.walkin_no
                FROM bills b
                LEFT JOIN patients p ON p.id = b.patient_id
                LEFT JOIN pharmacy_walkins w ON w.id = b.walkin_id
-              WHERE b.created_at >= :from AND b.created_at < :to
+               LEFT JOIN lookup_values s ON s.id = b.sponsor_id
+              WHERE (b.created_at >= :from2 AND b.created_at < :to2) OR b.id IN ($movedIn)
               ORDER BY b.created_at DESC",
-            $range
+            $range + ['from2' => $range['from'], 'to2' => $range['to']] + $movedParams
         );
-        $vip = self::vipDays($from, $to);
+        // VIP goes by the day of the bill, which may be before the period for money received later.
+        $vip = self::vipDays($bills === [] ? $from : min($from, min(array_column($bills, 'day'))), $to);
         $lines = self::byKey(
             'SELECT bi.bill_id, COALESCE(pi.name, bi.description) AS item, bi.line_total
                FROM bill_items bi LEFT JOIN price_items pi ON pi.id = bi.price_item_id WHERE bi.bill_id IN (:ids)',
             array_map(static fn ($b) => (int) $b['id'], $bills), 'bill_id');
         $byType = [];
         $byItem = [];
-        $billed = $collected = $outstanding = $discounts = 0.0;
+        $invoices = [];
+        $billed = $outstanding = $discounts = $invoiced = 0.0;
         $rows = [];
         foreach ($bills as $b) {
             $isVip = $b['patient_id'] !== null && isset($vip[$b['patient_id'] . '|' . $b['day']]);
-            $live = !in_array($b['status'], ['cancelled'], true);
-            if ($live) {
+            $tier = $isVip ? 'vip' : 'normal';
+            $fromPatient = (float) ($moved[(int) $b['id']]['patient'] ?? 0);
+            $fromSponsor = (float) ($moved[(int) $b['id']]['sponsor'] ?? 0);
+            // A cancelled bill is no longer billed; money that did move on it still counts.
+            $raised = (bool) $b['raised_now'] && $b['status'] !== 'cancelled';
+            $givenUp = (float) $b['discount_amount'] - (float) $b['sponsor_amount'];
+            if ($raised || $fromPatient != 0.0) {
                 // What was collected on a bill is shared across its lines by their value.
                 $billLines = $lines[$b['id']] ?? [];
                 $lineTotal = array_sum(array_column($billLines, 'line_total'));
+                if ($lineTotal <= 0) {
+                    $billLines = [['item' => $b['description'], 'line_total' => 1]];
+                    $lineTotal = 1;
+                }
                 foreach ($billLines as $line) {
-                    $share = $lineTotal > 0 ? (float) $b['paid_amount'] * (float) $line['line_total'] / $lineTotal : 0.0;
+                    $share = $fromPatient * (float) $line['line_total'] / $lineTotal;
                     $item = &$byItem[$b['bill_type']][$line['item']];
                     $item ??= ['vip' => 0.0, 'normal' => 0.0, 'total' => 0.0, 'bills' => []];
-                    $item[$isVip ? 'vip' : 'normal'] += $share;
+                    $item[$tier] += $share;
                     $item['total'] += $share;
-                    $item['bills'][$b['id']] = true;
+                    if ($raised) {
+                        $item['bills'][$b['id']] = true;
+                    }
                     unset($item);
-                }
-                $billed += (float) $b['gross_amount'];
-                $discounts += (float) $b['discount_amount'];
-                $collected += (float) $b['paid_amount'];
-                if (in_array($b['status'], ['pending', 'discount_requested', 'cancellation_requested'], true)) {
-                    $outstanding += (float) $b['net_amount'] - (float) $b['paid_amount'];
                 }
                 $type = $b['bill_type'];
                 $byType[$type] ??= ['type' => ucfirst($type), 'vip' => 0.0, 'normal' => 0.0, 'total' => 0.0, 'bills' => 0];
-                $byType[$type][$isVip ? 'vip' : 'normal'] += (float) $b['paid_amount'];
-                $byType[$type]['total'] += (float) $b['paid_amount'];
-                $byType[$type]['bills']++;
+                $byType[$type][$tier] += $fromPatient;
+                $byType[$type]['total'] += $fromPatient;
+                $byType[$type]['bills'] += $raised ? 1 : 0;
+            }
+            if ($fromSponsor > 0) {
+                $sponsorPayments[(int) $b['sponsor_payment_id']][$tier] += $fromSponsor;
+                $sponsorPayments[(int) $b['sponsor_payment_id']]['bills']++;
+            }
+            if ($raised) {
+                $billed += (float) $b['gross_amount'];
+                $discounts += $givenUp;
+                if (in_array($b['status'], ['pending', 'discount_requested', 'cancellation_requested'], true)) {
+                    $outstanding += (float) $b['net_amount'] - (float) $b['paid_amount'];
+                }
+                if ((float) $b['sponsor_amount'] > 0) {
+                    $invoiced += (float) $b['sponsor_amount'];
+                    $month = substr($b['day'], 0, 7);
+                    $invoice = &$invoices["$month|" . (int) $b['sponsor_id']];
+                    $invoice ??= ['sponsor' => $b['sponsor'] ?? SponsorInvoiceService::NOT_STATED, 'month' => self::monthName($month), 'bills' => 0,
+                        'amount' => 0.0, 'paid' => 0.0, 'owed' => 0.0, 'invoice' => ['sponsor_id' => (int) $b['sponsor_id'], 'month' => $month]];
+                    $invoice['bills']++;
+                    $invoice['amount'] += (float) $b['sponsor_amount'];
+                    $invoice[$b['sponsor_payment_id'] === null ? 'owed' : 'paid'] += (float) $b['sponsor_amount'];
+                    unset($invoice);
+                }
             }
             if (($filters['status'] ?? '') !== '' && $b['status'] !== $filters['status']) {
                 continue;
             }
+            // Raised before the period: only its money belongs here, so the columns add up to the totals above.
             $rows[] = [
                 'date' => $b['day'],
-                'bill_no' => (string) Database::value('SELECT bill_no FROM bills WHERE id = :id', ['id' => (int) $b['id']]),
+                'bill_no' => $b['bill_no'],
                 'patient' => $b['patient_id'] === null ? 'Counter sale' : PatientService::brief($b)['full_name'],
                 'reg_no' => $b['patient_id'] === null ? (string) $b['walkin_no'] : $b['reg_no'],
                 'type' => ucfirst($b['bill_type']),
                 'tier' => $isVip ? 'VIP' : 'Normal',
                 'description' => $b['description'],
-                'billed' => self::money($b['gross_amount']),
-                'discount' => self::money($b['discount_amount']),
-                'collected' => self::money($b['paid_amount']),
+                'billed' => $raised ? self::money($b['gross_amount']) : null,
+                'discount' => $raised ? self::money($givenUp) : null,
+                'invoiced' => $raised ? self::money($b['sponsor_amount']) : null,
+                'collected' => self::money($fromPatient + $fromSponsor),
                 'status' => $b['status'],
             ];
         }
@@ -342,23 +417,57 @@ final class ReportService
             uasort($items, static fn (array $a, array $b) => $b['total'] <=> $a['total']);
             foreach ($items as $name => $item) {
                 $cases = count($item['bills']);
-                $summary[] = ['type' => "$name ($cases " . ($cases === 1 ? 'case' : 'cases') . ')', 'level' => 1,
+                $summary[] = ['type' => $cases === 0 ? "$name (billed earlier)" : "$name ($cases " . ($cases === 1 ? 'case' : 'cases') . ')', 'level' => 1,
                     'vip' => self::money($item['vip']), 'normal' => self::money($item['normal']),
                     'total' => self::money($item['total']), 'bills' => $cases];
             }
         }
+        if ($sponsorPayments !== []) {
+            $summary[] = ['type' => 'Sponsor payments — total', 'level' => 0, 'vip' => self::money(array_sum(array_column($sponsorPayments, 'vip'))),
+                'normal' => self::money(array_sum(array_column($sponsorPayments, 'normal'))), 'total' => self::money($fromSponsors),
+                'bills' => array_sum(array_column($sponsorPayments, 'bills'))];
+            foreach ($sponsorPayments as $paid) {
+                $summary[] = ['type' => "{$paid['sponsor']}, " . self::monthName($paid['invoice_month']) . " (paid {$paid['paid_on']})", 'level' => 1,
+                    'vip' => self::money($paid['vip']), 'normal' => self::money($paid['normal']), 'total' => self::money($paid['amount']), 'bills' => $paid['bills']];
+            }
+        }
+        krsort($invoices);
+        $invoices = array_map(static fn (array $i) => ['amount' => self::money($i['amount']), 'paid' => self::money($i['paid']), 'owed' => self::money($i['owed']),
+            'status' => $i['paid'] <= 0 ? 'unpaid' : ($i['owed'] > 0.004 ? 'part_paid' : 'paid')] + $i, array_values($invoices));
         // The clinic asked for the discounts to be part of this report rather than a report of their own.
         $discountSection = self::discounts($from, $to, $filters);
         return [
             'kpis' => [
-                ['label' => 'Billed', 'value' => self::money($billed), 'money' => true],
-                ['label' => 'Collected', 'value' => self::money($collected), 'money' => true],
+                ['label' => 'Collected', 'value' => self::money($received - $refunded + $fromSponsors), 'money' => true, 'hint' => self::COLLECTED_HINT],
+                ['label' => 'Received from patients', 'value' => self::money($received), 'money' => true],
+                ['label' => 'Refunds paid out', 'value' => self::money($refunded), 'money' => true],
+                ['label' => 'Sponsor payments', 'value' => self::money($fromSponsors), 'money' => true],
+                ['label' => 'Billed', 'value' => self::money($billed), 'money' => true,
+                    'hint' => 'Bills raised in these dates, before discounts. They may be paid on another day.'],
                 ['label' => 'Discounts given', 'value' => self::money($discounts), 'money' => true],
+                ['label' => 'Invoiced to sponsors', 'value' => self::money($invoiced), 'money' => true],
+                ['label' => 'Owed by sponsors', 'value' => self::money(array_sum(array_column($invoices, 'owed'))), 'money' => true,
+                    'hint' => 'Invoices of these dates not paid yet.'],
                 ['label' => 'Not yet paid', 'value' => self::money($outstanding), 'money' => true,
-                    'hint' => 'Bills of this period still waiting at the cashier: the amount due after discount, less anything already paid. Cancelled bills are not counted.'],
+                    'hint' => 'Bills of these dates still waiting at the cashier.'],
                 ...$discountSection['kpis'],
             ],
-            'summaries' => $discountSection['summaries'],
+            'summaries' => [
+                [
+                    'title' => 'Sponsor invoices',
+                    'columns' => [
+                        ['key' => 'sponsor', 'label' => 'Sponsor', 'invoice' => true],
+                        ['key' => 'month', 'label' => 'Invoice'],
+                        ['key' => 'bills', 'label' => 'Bills in these dates'],
+                        ['key' => 'amount', 'label' => 'Invoiced', 'money' => true],
+                        ['key' => 'paid', 'label' => 'Paid', 'money' => true],
+                        ['key' => 'owed', 'label' => 'Owed', 'money' => true],
+                        ['key' => 'status', 'label' => 'Status', 'label_group' => 'invoiceStatus'],
+                    ],
+                    'rows' => $invoices,
+                ],
+                ...$discountSection['summaries'],
+            ],
             'summary' => [
                 'title' => 'Collected by category and item — VIP and normal',
                 'columns' => [
@@ -371,7 +480,7 @@ final class ReportService
                 'rows' => $summary,
             ],
             'columns' => [
-                ['key' => 'date', 'label' => 'Date'],
+                ['key' => 'date', 'label' => 'Bill date'],
                 ['key' => 'bill_no', 'label' => 'Bill'],
                 ['key' => 'patient', 'label' => 'Patient'],
                 ['key' => 'reg_no', 'label' => 'File no.'],
@@ -380,6 +489,7 @@ final class ReportService
                 ['key' => 'description', 'label' => 'For'],
                 ['key' => 'billed', 'label' => 'Billed', 'money' => true],
                 ['key' => 'discount', 'label' => 'Discount', 'money' => true],
+                ['key' => 'invoiced', 'label' => 'Invoiced to sponsor', 'money' => true],
                 ['key' => 'collected', 'label' => 'Collected', 'money' => true],
                 ['key' => 'status', 'label' => 'Status', 'label_group' => 'billStatus'],
             ],
@@ -392,20 +502,22 @@ final class ReportService
     /**
      * Discounted bills of the period, by scheme and one by one with who approved them. The scheme
      * and age filters (the children's scheme) narrow this section only. Cancelled bills gave
-     * nothing up, so they are left out, as in the Financial Summary's own totals.
+     * nothing up, so they are left out, as in the Financial Summary's own totals. What a sponsor pays
+     * later (sponsor_amount) was not given up either: it is under Sponsor invoices.
      */
     private static function discounts(string $from, string $to, array $filters): array
     {
         $range = self::utcRange($from, $to);
-        $where = ['b.created_at >= :from', 'b.created_at < :to', 'b.discount_amount > 0', "b.status <> 'cancelled'"];
+        $where = ['b.created_at >= :from', 'b.created_at < :to', 'b.discount_amount - b.sponsor_amount > 0', "b.status <> 'cancelled'"];
         $params = $range;
         if (($filters['scheme'] ?? '') !== '') {
             $where[] = 'b.discount_type = :scheme';
             $params['scheme'] = $filters['scheme'];
         }
         $bills = Database::all(
-            "SELECT b.bill_no, b.bill_type, b.status, b.gross_amount, b.discount_amount, b.net_amount, b.paid_amount,
-                    b.discount_type, b.discount_sponsor, b.description, b.patient_id,
+            "SELECT b.bill_no, b.bill_type, b.status, b.gross_amount, b.discount_amount - b.sponsor_amount AS discount_amount, b.net_amount,
+                    b.paid_amount - b.refunded_amount AS paid_amount,
+                    b.discount_type, IF(b.sponsor_amount > 0, NULL, b.discount_sponsor) AS discount_sponsor, b.description, b.patient_id,
                     DATE(CONVERT_TZ(b.created_at, '+00:00', '+03:00')) AS day,
                     (SELECT CONCAT(IF(ar.requested_by = ar.decided_by, 'Self-approved — ', ''), TRIM(CONCAT_WS(' ', du.first_name, du.last_name)))
                        FROM approval_requests ar JOIN users du ON du.id = ar.decided_by
@@ -480,7 +592,7 @@ final class ReportService
                         ['key' => 'bills', 'label' => 'Bills'],
                         ['key' => 'billed', 'label' => 'Billed', 'money' => true],
                         ['key' => 'discount', 'label' => 'Given up', 'money' => true],
-                        ['key' => 'collected', 'label' => 'Collected', 'money' => true],
+                        ['key' => 'collected', 'label' => 'Paid so far', 'money' => true],
                     ],
                     'rows' => $summary,
                 ],
@@ -498,7 +610,7 @@ final class ReportService
                         ['key' => 'description', 'label' => 'For'],
                         ['key' => 'billed', 'label' => 'Billed', 'money' => true],
                         ['key' => 'discount', 'label' => 'Given up', 'money' => true],
-                        ['key' => 'collected', 'label' => 'Collected', 'money' => true],
+                        ['key' => 'collected', 'label' => 'Paid so far', 'money' => true],
                         ['key' => 'approved_by', 'label' => 'Approved by'],
                         ['key' => 'status', 'label' => 'Status', 'label_group' => 'billStatus'],
                     ],

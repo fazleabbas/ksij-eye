@@ -42,6 +42,7 @@
         <div class="nav-child" id="nav-manage-payments" onclick="showModule('cashier-payments')">Manage Payments</div>
         <div class="nav-child" id="nav-refunds" onclick="showModule('cashier-refunds')">Refund Requests</div>
         <div class="nav-child" id="nav-pay-history" onclick="showModule('cashier-history')">Payment History</div>
+        <div class="nav-child" id="nav-sponsor-invoices" onclick="showModule('sponsor-invoices')">Sponsor Invoices</div>
       </div>
     </div>
 

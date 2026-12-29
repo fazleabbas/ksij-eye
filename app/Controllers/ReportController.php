@@ -29,7 +29,7 @@ final class ReportController
             'reports' => $reports,
             'today' => Format::localToday(),
             'schemes' => array_column(Database::all(
-                "SELECT label FROM lookup_values WHERE list_code = 'discount_type' AND is_active = 1 ORDER BY sort_order, label"
+                "SELECT label FROM lookup_values WHERE list_code = 'discount_type' AND is_active = 1 AND value <> 'Invoice Discount' ORDER BY sort_order, label"
             ), 'label'),
             'statuses' => [
                 'financial' => ['pending', 'paid', 'exempted', 'cancelled', 'discount_requested', 'partially_refunded', 'refunded'],

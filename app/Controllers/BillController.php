@@ -18,6 +18,7 @@ use App\Services\ClinicalOrders;
 use App\Services\EfdService;
 use App\Services\PatientCharge;
 use App\Services\PatientService;
+use App\Services\SponsorInvoiceService;
 
 /** Cashier: payment queue, history, payment, discount and cancellation requests, receipts. */
 final class BillController
@@ -226,6 +227,7 @@ final class BillController
             ->enum('discount_type', $types)
             ->decimal('amount', true, 1, 100000000)
             ->string('sponsor', false, 150)
+            ->int('sponsor_id', false, 1)
             ->string('remarks', false, 500)
             ->int('row_version', true, 1)
             ->validate();
@@ -238,7 +240,9 @@ final class BillController
             if ($v['amount'] > (float) $bill['net_amount']) {
                 throw HttpException::validation(['amount' => 'The discount cannot be more than the amount due.']);
             }
-            $approval = ApprovalService::create('discount', BillingService::optionalId($bill['patient_id']), (int) $bill['id'], null, $v['amount'], $v['discount_type'], $v['sponsor'], $v['remarks'], $ctx->userId);
+            $sponsor = SponsorInvoiceService::forRequest($v['discount_type'], $v['sponsor_id'] ?? null, $v['sponsor'], $bill);
+            $approval = ApprovalService::create('discount', BillingService::optionalId($bill['patient_id']), (int) $bill['id'], null, $v['amount'],
+                $v['discount_type'], $sponsor['name'], $v['remarks'], $ctx->userId, sponsorId: $sponsor['id']);
             $this->setStatus((int) $bill['id'], 'discount_requested', $ctx->userId);
             return ['approval' => $approval, 'bill_no' => $bill['bill_no']];
         });

@@ -835,12 +835,26 @@ async function optOpenDiscount(id) {
     <div><strong>${KSI.esc(order.patient.full_name)}</strong> · ${KSI.esc(order.order_no)}</div>
     <div class="muted-note">Bill ${KSI.esc(order.bill?.bill_no || '—')} · ${optMoney(order.total_amount)}</div>`;
   admFillSelect('opt-discount-type', 'Select a type', (OPT.options.discount_types || []).map(t => [t, t]));
+  let sponsors = OPT.options.sponsors || [];
+  try {
+    // Asked for each time, so a sponsor an administrator has just added is there.
+    sponsors = (await KSI.get('reference/lookups', { list: 'discount_sponsor' })).values.map(s => ({ id: s.id, name: s.label }));
+  } catch (error) { /* the list loaded with the screen will do */ }
+  siFillSponsors('opt-discount-sponsor-id', 'opt-discount-sponsor-note', sponsors);
+  document.getElementById('opt-discount-type').value = '';
+  optDiscountTypeChanged();
   document.getElementById('opt-discount-amount').value = '';
   document.getElementById('opt-discount-amount').max = order.total_amount;
   document.getElementById('opt-discount-sponsor').value = '';
   document.getElementById('opt-discount-remarks').value = '';
   uiDocsMount('opt-discount-doc', 'opt-discount-docs', order.patient?.id);
   openModal('modal-opt-discount');
+}
+
+function optDiscountTypeChanged() {
+  const invoice = document.getElementById('opt-discount-type').value === OPT.options.invoice_type;
+  document.getElementById('opt-discount-sponsor-list').style.display = invoice ? '' : 'none';
+  document.getElementById('opt-discount-sponsor-text').style.display = invoice ? 'none' : '';
 }
 
 async function optSubmitDiscount(button) {
@@ -852,6 +866,7 @@ async function optSubmitDiscount(button) {
         amount: Number(document.getElementById('opt-discount-amount').value) || 0,
         discount_type: document.getElementById('opt-discount-type').value,
         sponsor: document.getElementById('opt-discount-sponsor').value,
+        sponsor_id: Number(document.getElementById('opt-discount-sponsor-id').value) || null,
         remarks: document.getElementById('opt-discount-remarks').value,
       });
       const failed = await uiDocsUpload('opt-discount-doc', order.approval_id);

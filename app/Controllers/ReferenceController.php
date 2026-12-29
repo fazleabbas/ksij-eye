@@ -102,7 +102,7 @@ final class ReferenceController
             throw HttpException::validation(['list' => 'Unknown list.']);
         }
         return ['values' => Database::all(
-            'SELECT value, label FROM lookup_values WHERE list_code = :l AND is_active = 1 ORDER BY sort_order, label',
+            'SELECT id, value, label FROM lookup_values WHERE list_code = :l AND is_active = 1 ORDER BY sort_order, label',
             ['l' => $list]
         )];
     }

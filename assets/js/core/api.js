@@ -22,6 +22,7 @@ const KSI = (() => {
     'cashier-payments': ['payments.view'],
     'cashier-refunds': ['refunds.view'],
     'cashier-history': ['payments.history'],
+    'sponsor-invoices': ['reports.financial', 'sponsor_invoices.manage'],
     'approvals-pending': ['approvals.view'],
     'approvals-history': ['approvals.view'],
     'triage': ['triage.view'],

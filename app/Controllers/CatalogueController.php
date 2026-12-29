@@ -25,6 +25,7 @@ final class CatalogueController
         'consultation_room' => 'Consultation rooms',
         'optometry_room' => 'Optometry rooms',
         'discount_type' => 'Discount types',
+        'discount_sponsor' => 'Sponsors (Invoice Discount)',
         'kin_relationship' => 'Next-of-kin relationships',
         'diagnostic_laser_type' => 'Laser types',
         'diagnostic_laser_subtype' => 'Retina laser sub-types',

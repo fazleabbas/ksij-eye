@@ -469,7 +469,7 @@ final class DiagnosticService
         );
         if ($booking['bill_id'] !== null) {
             $bill = BillingService::lockBill((int) $booking['bill_id']);
-            if (in_array($bill['status'], ['pending', 'discount_requested'], true)) {
+            if (BillingService::cancelledWithService($bill)) {
                 Database::execute(
                     "UPDATE bills SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(3), cancelled_by = :by,
                             updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1 WHERE id = :id",

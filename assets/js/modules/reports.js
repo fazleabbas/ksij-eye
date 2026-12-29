@@ -119,6 +119,8 @@ async function rpLoad() {
 function rpCell(row, column) {
   const value = row[column.key];
   if (value === null || value === undefined || value === '') return '—';
+  // A sponsor's invoice opens on its patients and bills.
+  if (column.invoice && row.invoice) return `<button class="link-btn" type="button" onclick="siOpen(${Number(row.invoice.sponsor_id)}, '${KSI.esc(row.invoice.month)}')">${KSI.esc(String(value))}</button>`;
   if (column.number) return Number(value).toLocaleString('en-US');
   if (column.money) return KSI.fmtMoney(value);
   if (column.label_group) return KSI.esc(uiLabel(column.label_group, value));
@@ -151,10 +153,10 @@ function rpRender() {
   document.getElementById('rp-count').textContent = `${count} row${count === 1 ? '' : 's'}`;
 
   document.getElementById('rp-kpis').innerHTML = report.kpis.map(k => `
-    <div class="stat-card">
+    <div class="stat-card" style="flex-wrap:wrap;align-content:center;row-gap:2px">
       <div class="stat-num" style="font-size:${k.money ? '16px' : '20px'}">${k.money ? 'TZS ' + KSI.fmtMoney(k.value) : KSI.esc(String(k.value))}</div>
       <div class="stat-label">${KSI.esc(k.label)}</div>
-      ${k.hint ? `<div style="font-size:11px;color:var(--text-3);margin-top:4px;line-height:1.35">${KSI.esc(k.hint)}</div>` : ''}
+      ${k.hint ? `<div style="flex-basis:100%;font-size:11px;color:var(--text-3);margin-top:4px;line-height:1.35">${KSI.esc(k.hint)}</div>` : ''}
     </div>`).join('');
 
   document.getElementById('rp-summary').innerHTML = rpSummaryTables(report).map(table => `

@@ -6,7 +6,7 @@ function showModule(mod, name='') {
   if(!KSI.canModule(mod)){showToast('Access Denied','You do not have permission to open this screen','error');return;}
   uiDefaultDates();
   ['module-dashboard','module-manage-visit','module-manage-patient','module-cashier-payments','module-cashier-refunds',
-   'module-cashier-history','module-approvals-pending','module-approvals-history','module-triage',
+   'module-cashier-history','module-sponsor-invoices','module-approvals-pending','module-approvals-history','module-triage',
    'module-optometry','module-ophthalmology','module-nursing','module-patient-history',
    'module-theatre-booking','module-theatre-preop','module-theatre-intraop','module-theatre-postop','module-theatre-history',
    'module-diag-booking','module-diag-report','module-diag-history',
@@ -58,6 +58,11 @@ function showModule(mod, name='') {
     csRenderHistory();
     document.getElementById('nav-pay-history').classList.add('active');
     expandParentGroup('nav-pay-history');
+  } else if(mod==='sponsor-invoices'){
+    document.getElementById('module-sponsor-invoices').classList.remove('hidden');
+    siLoad();
+    document.getElementById('nav-sponsor-invoices').classList.add('active');
+    expandParentGroup('nav-sponsor-invoices');
   } else if(mod==='approvals-pending'){
     document.getElementById('module-approvals-pending').classList.remove('hidden');
     apRenderPending();

@@ -20,6 +20,7 @@ use App\Controllers\TriageController;
 use App\Controllers\PriceController;
 use App\Controllers\RefundController;
 use App\Controllers\ReportController;
+use App\Controllers\SponsorInvoiceController;
 use App\Controllers\VisitController;
 use App\Controllers\ReferenceController;
 use App\Controllers\RoleController;
@@ -122,6 +123,13 @@ return static function (Router $r): void {
     $r->add('GET',  '/refunds/eligible',    [RefundController::class, 'eligible'], 'refunds.request');
     $r->add('POST', '/refunds',             [RefundController::class, 'store'],    'refunds.request');
     $r->add('POST', '/refunds/{id}/payout', [RefundController::class, 'payout'],   'refunds.payout');
+
+    // Sponsor invoices (Invoice Discount). Seen with the financial reports right (checked in the controller).
+    $r->add('GET',  '/sponsor-invoices',                    [SponsorInvoiceController::class, 'index'],         Router::AUTH);
+    $r->add('GET',  '/sponsor-invoices/detail',             [SponsorInvoiceController::class, 'show'],          Router::AUTH);
+    $r->add('POST', '/sponsor-invoices/pay',                [SponsorInvoiceController::class, 'pay'],           'sponsor_invoices.manage');
+    $r->add('POST', '/sponsor-invoices/payments/{id}/undo', [SponsorInvoiceController::class, 'undo'],          'sponsor_invoices.manage');
+    $r->add('POST', '/sponsor-invoices/bills/{id}/sponsor', [SponsorInvoiceController::class, 'changeSponsor'], 'sponsor_invoices.manage');
 
     // Approvals
     $r->add('GET',  '/approvals',                        [ApprovalController::class, 'index'],        'approvals.view');

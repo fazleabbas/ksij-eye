@@ -12,6 +12,7 @@ use App\Core\Http\Request;
 use App\Core\Validator;
 use App\Services\FrameService;
 use App\Services\OpticalService;
+use App\Services\SponsorInvoiceService;
 
 /** Optical room: incoming prescriptions, active orders, dispensing and completed orders. */
 final class OpticalController
@@ -25,6 +26,10 @@ final class OpticalController
             'discount_types' => array_map(static fn (array $r) => $r['label'], Database::all(
                 "SELECT label FROM lookup_values WHERE list_code = 'discount_type' AND is_active = 1 ORDER BY sort_order, label"
             )),
+            'invoice_type' => (string) (Database::value(
+                "SELECT label FROM lookup_values WHERE list_code = 'discount_type' AND value = :v", ['v' => SponsorInvoiceService::DISCOUNT_TYPE]
+            ) ?: SponsorInvoiceService::DISCOUNT_TYPE),
+            'sponsors' => SponsorInvoiceService::sponsors(),
             'frames' => FrameService::list(),
             'lenses' => OpticalService::lensItems(),
             'frame_prices' => [
@@ -313,11 +318,12 @@ final class OpticalController
             ->decimal('amount', true, 0.01, 99999999)
             ->string('discount_type', true, 50)
             ->string('sponsor', false, 150)
+            ->int('sponsor_id', false, 1)
             ->string('remarks', true, 500, 5)
             ->validate();
         $this->assertDiscountType($v['discount_type']);
         $order = OpticalService::requestDiscount(
-            (int) $params['id'], (float) $v['amount'], $v['discount_type'], $v['sponsor'] ?? null, $v['remarks'], $ctx
+            (int) $params['id'], (float) $v['amount'], $v['discount_type'], $v['sponsor'] ?? null, $v['sponsor_id'] ?? null, $v['remarks'], $ctx
         );
         Audit::log('optical', 'optical.discount_requested',
             "Asked for a discount on {$order['order_no']} ({$order['approval_no']})", 'optical_order', $order['order_no']);

@@ -134,7 +134,7 @@ check('the separate Discounts report is gone', !reportOptions.reports.some(r => 
 await expectError('and cannot be run', () => get('reports/run?type=waivers'), 404);
 const today = reportOptions.today;
 const financial = (await get('reports/run?' + new URLSearchParams({ type: 'financial', from: today, to: today }))).report;
-equal('the Financial Summary has the discount tables', (financial.summaries || []).map(t => t.title), ['Discounts by scheme', 'Discounted bills']);
+equal('the Financial Summary has the discount tables', (financial.summaries || []).map(t => t.title), ['Sponsor invoices', 'Discounts by scheme', 'Discounted bills']);
 check('and the discount figures', ['Discounts given', 'Discounted bills', 'Patients given a discount', 'Self-approved discounts'].every(l => financial.kpis.some(k => k.label === l)));
 check('its own summary is still there', financial.summary?.title?.startsWith('Collected by category'));
 

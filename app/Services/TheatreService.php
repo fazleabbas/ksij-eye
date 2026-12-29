@@ -697,6 +697,17 @@ final class TheatreService
             ['by' => $ctx->userId, 'id' => $bookingId]
         );
         // The bill is left as it is (client's choice): the cashier cancels or refunds it through the usual requests.
+        // Those requests cannot reach a bill a sponsor was to pay in full, so that one is cancelled here.
+        if ($booking['bill_id'] !== null) {
+            $bill = BillingService::lockBill((int) $booking['bill_id']);
+            if ($bill['status'] === 'exempted' && BillingService::cancelledWithService($bill)) {
+                Database::execute(
+                    "UPDATE bills SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(3), cancelled_by = :by,
+                            updated_at = UTC_TIMESTAMP(3), updated_by = :by2, row_version = row_version + 1 WHERE id = :id",
+                    ['by' => $ctx->userId, 'by2' => $ctx->userId, 'id' => (int) $bill['id']]
+                );
+            }
+        }
         if ($booking['recommendation_id'] !== null) {
             Database::execute(
                 "UPDATE surgery_recommendations SET status = 'cancelled', updated_at = UTC_TIMESTAMP(3), row_version = row_version + 1

@@ -88,6 +88,8 @@ run "client requests nursing" node client-requests-nursing.mjs
 run "client requests nursing browser" node client-requests-nursing-browser.mjs
 run "client requests quick"   node client-requests-quick.mjs
 run "client requests quick browser" node client-requests-quick-browser.mjs
+run "client requests invoices" node client-requests-invoices.mjs
+run "client requests invoices browser" node client-requests-invoices-browser.mjs
 run "backups"                 node backup.mjs
 run "all screens"         node smoke-modules.mjs
 
