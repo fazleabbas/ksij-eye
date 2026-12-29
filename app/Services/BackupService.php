@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Config;
+use App\Core\Crypto;
 use App\Core\Database;
 use App\Core\Format;
 
@@ -40,6 +41,8 @@ final class BackupService
     /** A nightly backup older than this is late. */
     private const LATE_HOURS = 26;
 
+    public const TASK = 'KSI Eye Backup';
+
     // ─── What administrators see ─────────────────────────────────────────
 
     /** Recent runs, and what is wrong in one sentence (null when all is well). */
@@ -66,7 +69,10 @@ final class BackupService
             $rows[0]['status'] === 'warning' => 'The last backup did not reach every place it is copied to.',
             default => null,
         };
-        return ['problem' => $problem, 'last_good' => $good === null ? null : $present($good), 'runs' => array_map($present, $rows)];
+        // Not a fault of the run, but one stolen or burnt server would take every backup with it.
+        $note = $problem === null && count(json_decode((string) $good['copies'], true) ?: []) < 2
+            ? 'Backups are kept only on this server. Add a second drive or the cloud drive, so they survive if this server is lost.' : null;
+        return ['problem' => $problem, 'note' => $note, 'last_good' => $good === null ? null : $present($good), 'runs' => array_map($present, $rows)];
     }
 
     // ─── Setting up ──────────────────────────────────────────────────────
@@ -88,7 +94,10 @@ final class BackupService
         if (strlen($s['key']) !== 32 || strlen($s['salt']) !== 16) {
             throw new \RuntimeException('The backup key in ' . self::settingsFile() . ' is damaged.');
         }
-        return $s + ['second_folder' => null, 'remote' => null, 'rclone' => 'rclone', 'mysqldump' => self::defaultMysqldump()];
+        $s += ['second_folder' => null, 'remote' => null, 'rclone' => 'rclone', 'mysqldump' => self::defaultMysqldump()];
+        // The nightly task runs as the system, which does not know programs installed for one user.
+        $beside = Config::privateDir() . '/rclone.exe';
+        return $s['rclone'] === 'rclone' && is_file($beside) ? ['rclone' => $beside] + $s : $s;
     }
 
     /** Writes the settings and returns the recovery password, which is not stored anywhere. */
@@ -98,8 +107,9 @@ final class BackupService
             throw new \RuntimeException('Backups are already set up: ' . self::settingsFile() . '. Change the folders in that file; '
                 . 'a new password would leave older backups needing the old one.');
         }
+        // A drive that is not there is found out now, not on the first night.
         foreach (array_filter([$folder, $secondFolder]) as $dir) {
-            self::assertOutsideWeb($dir);
+            self::folder($dir);
         }
         // 160 random bits, in groups that can be read off paper: no 0/O or 1/I/L.
         $alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -117,14 +127,43 @@ final class BackupService
             'rclone' => 'rclone',
             'mysqldump' => self::defaultMysqldump(),
         ];
+        self::writeSettings($settings);
+        return $password;
+    }
+
+    /** Adds, changes or (null) removes the second drive or the cloud drive; the password stays the same. */
+    public static function setPlace(string $place, ?string $target): void
+    {
+        $settings = self::settings();
+        $key = ['second' => 'second_folder', 'cloud' => 'remote'][$place] ?? throw new \RuntimeException('The place is "second" or "cloud".');
+        if ($target !== null && $place === 'second') {
+            if (rtrim(str_replace('\\', '/', strtolower($target)), '/') === rtrim(str_replace('\\', '/', strtolower($settings['folder'])), '/')) {
+                throw new \RuntimeException('The second folder must be a different one, on another drive.');
+            }
+            self::folder($target);
+        } elseif ($target !== null) {
+            if (!preg_match('/^[\w-]{2,}:/', $target)) {
+                throw new \RuntimeException('Give the cloud drive as NAME:FOLDER, e.g. gdrive:KSI-Backups');
+            }
+            self::rclone($settings, ['mkdir', $target]);
+        }
+        $settings[$key] = $target;
+        $settings['key'] = base64_encode($settings['key']);
+        $settings['salt'] = base64_encode($settings['salt']);
+        self::writeSettings($settings);
+    }
+
+    private static function writeSettings(array $settings): void
+    {
         $php = "<?php\n// KSI Eye HMS backup settings — contains the backup key; keep it out of the web root.\n"
             . "// 'folder' and 'second_folder' are folders on this server; 'remote' is an rclone place such as 'gdrive:KSI-Backups'\n"
             . "// (set up with: rclone --config " . self::rcloneConfig() . " config). Give full paths for 'rclone' and 'mysqldump'.\n"
             . 'return ' . var_export($settings, true) . ";\n";
-        if (file_put_contents(self::settingsFile(), $php, LOCK_EX) === false) {
+        // Written aside first: these settings hold the only copy of the key on this server.
+        $new = self::settingsFile() . '.new';
+        if (file_put_contents($new, $php) !== strlen($php) || !rename($new, self::settingsFile())) {
             throw new \RuntimeException('Cannot write ' . self::settingsFile());
         }
-        return $password;
     }
 
     public static function rcloneConfig(): string
@@ -279,7 +318,7 @@ final class BackupService
     private static function upload(array $settings, string $file): void
     {
         $remote = rtrim((string) $settings['remote'], '/');
-        $rclone = static fn (array $args): string => self::command([$settings['rclone'], '--config', self::rcloneConfig(), '--retries', '3', ...$args]);
+        $rclone = static fn (array $args): string => self::rclone($settings, $args);
         $rclone(['copyto', $file, "$remote/" . basename($file)]);
         if (self::patientFiles() !== []) {
             // --immutable: a patient file already there is never overwritten.
@@ -292,6 +331,11 @@ final class BackupService
         foreach (self::expired($names) as $old) {
             $rclone(['deletefile', "$remote/$old"]);
         }
+    }
+
+    private static function rclone(array $settings, array $args): string
+    {
+        return self::command([$settings['rclone'], '--config', self::rcloneConfig(), '--retries', '3', ...$args]);
     }
 
     // ─── How long backups are kept ───────────────────────────────────────
@@ -453,6 +497,154 @@ final class BackupService
         fclose($sql);
     }
 
+    // ─── Proving a backup can be restored ────────────────────────────────
+
+    /**
+     * Restores a backup into a separate, temporary database and checks what came back. The live
+     * database is only read. $source is 'main', 'second', 'cloud' or a .ksib file.
+     *
+     * @return array{file:string, tables:int, counts:array<string, array{int, int}>, patients_read:int, files:int, problems:list<string>, notes:list<string>}
+     */
+    public static function test(string $source, string $password, string $rootUser, string $rootPassword): array
+    {
+        $settings = self::settings();
+        $live = (string) Config::get('db.name');
+        $copy = "{$live}_restore_test";
+        $work = Config::privateDir() . '/restore-test-' . bin2hex(random_bytes(4));
+        $root = Database::connect($rootUser, $rootPassword, false);
+        $options = null;
+        mkdir($work, 0700);
+        try {
+            [$file, $stored] = self::fetch($source, $settings, $work);
+            self::decrypt($file, $password, "$work/open");
+            $root->exec("DROP DATABASE IF EXISTS `$copy`");
+            $root->exec("CREATE DATABASE `$copy` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            $options = self::optionsFile($rootUser, $rootPassword);
+            self::command([(string) preg_replace('/mysqldump(?=(\.exe)?$)/', 'mysql', $settings['mysqldump']), "--defaults-extra-file=$options",
+                '--default-character-set=utf8mb4', $copy, '-e', "source $work/open/database.sql"]);
+
+            $problems = $notes = $counts = [];
+            $tables = static fn (string $db): array => $root->query("SELECT table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND table_schema = " . $root->quote($db))
+                ->fetchAll(\PDO::FETCH_COLUMN);
+            $count = static fn (string $db, string $table): int => (int) $root->query("SELECT COUNT(*) FROM `$db`.`$table`")->fetchColumn();
+            $restored = $tables($copy);
+            if ($missing = array_diff($tables($live), $restored)) {
+                $problems[] = 'Tables not in the backup (made before the last update?): ' . implode(', ', $missing);
+            }
+            foreach (['patients', 'visits', 'bills', 'payments'] as $table) {
+                $counts[$table] = in_array($table, $restored, true) ? [$count($copy, $table), $count($live, $table)] : [0, $count($live, $table)];
+                if ($counts[$table][0] === 0 && $counts[$table][1] > 0) {
+                    $problems[] = "The backup holds no $table.";
+                }
+            }
+
+            // The keys are what make patient data readable again on a new server.
+            $config = require "$work/open/config.php";
+            $read = 0;
+            if (($config['crypto'] ?? null) !== Config::get('crypto')) {
+                $problems[] = 'The encryption keys in the backup are not the ones this server uses now.';
+            } elseif (in_array('patients', $restored, true)) {
+                foreach ($root->query("SELECT first_name_enc FROM `$copy`.patients ORDER BY RAND() LIMIT 200")->fetchAll(\PDO::FETCH_COLUMN) as $name) {
+                    $read += (string) Crypto::decrypt($name, 'patients.first_name') !== '' ? 1 : 0;
+                }
+            }
+
+            $files = in_array('stored_files', $restored, true) ? $root->query("SELECT storage_key FROM `$copy`.stored_files")->fetchAll(\PDO::FETCH_COLUMN) : [];
+            $absent = array_diff($files, $stored);
+            $here = array_map(static fn (string $path) => basename($path, '.bin'), array_keys(self::patientFiles()));
+            if ($lost = count(array_intersect($absent, $here))) {
+                $problems[] = "$lost patient files are on this server but not beside the backup.";
+            }
+            if ($gone = count($absent) - $lost) {
+                $notes[] = "$gone patient files are named in the database but are not on this server either.";
+            }
+            return ['file' => basename($file), 'tables' => count($restored), 'counts' => $counts, 'patients_read' => $read,
+                'files' => count($files) - count($absent), 'problems' => $problems, 'notes' => $notes];
+        } finally {
+            // The opened copy holds patient data in the clear.
+            $root->exec("DROP DATABASE IF EXISTS `$copy`");
+            if ($options !== null) {
+                @unlink($options);
+            }
+            foreach ([...(glob("$work/open/*") ?: []), ...(glob("$work/*.ksib") ?: [])] as $path) {
+                unlink($path);
+            }
+            @rmdir("$work/open");
+            @rmdir($work);
+        }
+    }
+
+    /** @return array{string, list<string>} the backup file to test, and the patient files kept beside it */
+    private static function fetch(string $source, array $settings, string $work): array
+    {
+        $keys = static fn (array $paths): array => array_map(static fn (string $p) => basename($p, '.bin'), $paths);
+        if ($source === 'cloud') {
+            $remote = rtrim((string) ($settings['remote'] ?? ''), '/') ?: throw new \RuntimeException('No cloud drive is set up.');
+            $lines = static fn (array $args): array => array_filter(preg_split('/\R/', trim(self::rclone($settings, $args))) ?: []);
+            $names = array_filter($lines(['lsf', '--files-only', $remote]), static fn (string $n) => preg_match(self::NAME, $n) === 1);
+            $name = $names === [] ? throw new \RuntimeException('There is no backup on the cloud drive yet.') : max($names);
+            self::rclone($settings, ['copyto', "$remote/$name", "$work/$name"]);
+            $folders = $lines(['lsf', '--dirs-only', $remote]);
+            return ["$work/$name", in_array('files/', $folders, true) ? $keys($lines(['lsf', '-R', '--files-only', "$remote/files"])) : []];
+        }
+        $file = $source;
+        if (in_array($source, ['main', 'second'], true)) {
+            $folder = $settings[$source === 'main' ? 'folder' : 'second_folder'] ?: throw new \RuntimeException('No second drive is set up.');
+            $names = array_filter(array_map('basename', glob(self::folder($folder, false) . '/ksi-backup-*.ksib') ?: []), static fn (string $n) => preg_match(self::NAME, $n) === 1);
+            $file = $names === [] ? throw new \RuntimeException("There is no backup in $folder yet.") : "$folder/" . max($names);
+        }
+        $beside = dirname($file) . '/files';
+        $stored = [];
+        if (is_dir($beside)) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($beside, \FilesystemIterator::SKIP_DOTS)) as $item) {
+                $stored[] = $item->getPathname();
+            }
+        }
+        return [$file, $keys($stored)];
+    }
+
+    // ─── Every night ─────────────────────────────────────────────────────
+
+    /** PowerShell that sets the nightly task; a server that was off at that time runs it when it is next on. */
+    public static function scheduleScript(string $time, string $php, string $script): string
+    {
+        if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) {
+            throw new \RuntimeException('Give the time as HH:MM, e.g. 21:00');
+        }
+        $quote = static fn (string $v): string => "'" . str_replace("'", "''", str_replace('/', '\\', $v)) . "'";
+        return "\$ErrorActionPreference = 'Stop'; Register-ScheduledTask -Force -TaskName '" . self::TASK . "' -User SYSTEM -RunLevel Highest"
+            . " -Action (New-ScheduledTaskAction -Execute {$quote($php)} -Argument {$quote("\"$script\" run")})"
+            . " -Trigger (New-ScheduledTaskTrigger -Daily -At $time)"
+            . ' -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null';
+    }
+
+    public static function schedule(string $time, string $php, string $script): void
+    {
+        $code = self::scheduleScript($time, $php, $script);
+        self::settings();
+        self::powershell($code);
+    }
+
+    /** Encoded, so quotes in a path cannot be read differently on the way. */
+    private static function powershell(string $code): string
+    {
+        return self::command(['powershell.exe', '-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand',
+            base64_encode(mb_convert_encoding('$ProgressPreference = \'SilentlyContinue\'; ' . $code, 'UTF-16LE', 'UTF-8'))]);
+    }
+
+    /** When the nightly task runs next and how it last ended; null when there is none. */
+    public static function task(): ?array
+    {
+        try {
+            $json = self::powershell(
+                "\$ErrorActionPreference = 'Stop'; \$i = Get-ScheduledTaskInfo -TaskName '" . self::TASK . "';"
+                . " @{ next = [string]\$i.NextRunTime; last = [string]\$i.LastRunTime; result = \$i.LastTaskResult } | ConvertTo-Json -Compress");
+            return json_decode($json, true) ?: null;
+        } catch (\RuntimeException) {
+            return null;
+        }
+    }
+
     private static function deriveKey(string $password, string $salt, int $iterations): string
     {
         return hash_pbkdf2('sha256', $password, $salt, $iterations, 32, true);
@@ -480,12 +672,7 @@ final class BackupService
     private static function dump(string $mysqldump, callable $sink): void
     {
         $db = Config::get('db');
-        // The password goes in a private file, not on the command line other users can list.
-        $options = Config::privateDir() . '/backup-' . bin2hex(random_bytes(6)) . '.cnf';
-        $quote = static fn (string $v): string => '"' . addcslashes($v, '"\\') . '"';
-        file_put_contents($options, "[client]\nhost={$quote((string) $db['host'])}\nport=" . (int) ($db['port'] ?? 3306)
-            . "\nuser={$quote($db['migrate_user'])}\npassword={$quote($db['migrate_password'])}\n");
-        @chmod($options, 0600);
+        $options = self::optionsFile($db['migrate_user'], $db['migrate_password']);
         try {
             $tail = '';
             self::command([$mysqldump, "--defaults-extra-file=$options", '--single-transaction', '--quick', '--routines', '--triggers',
@@ -500,6 +687,18 @@ final class BackupService
         } finally {
             @unlink($options);
         }
+    }
+
+    /** The database login in a private file, not on the command line other users can list. The caller deletes it. */
+    private static function optionsFile(string $user, string $password): string
+    {
+        $db = Config::get('db');
+        $options = Config::privateDir() . '/backup-' . bin2hex(random_bytes(6)) . '.cnf';
+        $quote = static fn (string $v): string => '"' . addcslashes($v, '"\\') . '"';
+        file_put_contents($options, "[client]\nhost={$quote((string) $db['host'])}\nport=" . (int) ($db['port'] ?? 3306)
+            . "\nuser={$quote($user)}\npassword={$quote($password)}\n");
+        @chmod($options, 0600);
+        return $options;
     }
 
     /** Runs a program without a shell; returns its output, or hands it to $sink as it comes. */

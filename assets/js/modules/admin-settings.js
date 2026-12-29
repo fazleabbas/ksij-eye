@@ -104,7 +104,8 @@ async function loadBackups() {
     const last = data.last_good;
     box.innerHTML = data.problem
       ? `<div class="alert alert-warning" style="margin-bottom:14px"><strong>${KSI.esc(data.problem)}</strong>${last ? ` Last good backup: ${KSI.fmtDateTime(last.started_at)}.` : ''}</div>`
-      : `<div class="alert alert-info" style="margin-bottom:14px">Backups are up to date. Last good backup: <strong>${KSI.fmtDateTime(last.started_at)}</strong>.</div>`;
+      : `<div class="alert alert-info" style="margin-bottom:14px">Backups are up to date. Last good backup: <strong>${KSI.fmtDateTime(last.started_at)}</strong>.</div>`
+        + (data.note ? `<div class="alert alert-warning" style="margin-bottom:14px">${KSI.esc(data.note)}</div>` : '');
     const badge = { ok: ['complete', 'Good'], warning: ['warn', 'Copy missing'], failed: ['cancelled', 'Failed'], running: ['pending', 'Running'] };
     document.getElementById('su-backups-tbody').innerHTML = data.runs.map(r => `<tr>
       <td style="white-space:nowrap">${KSI.fmtDateTime(r.started_at)}${r.file_name ? `<div class="sub-text">${KSI.esc(r.file_name)}</div>` : ''}</td>

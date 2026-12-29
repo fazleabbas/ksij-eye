@@ -83,7 +83,7 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `cataract-form-browser.mjs` | The same on screen: opened from Pre-Op, Post-Op and its list, saved, printed filled in and blank |
 | `external-prescription.mjs` | 29 December requests, step 5: spectacle prescriptions of external customers (recorded, corrected, printed, ordered, encrypted, permissions), and K1–K7 in Optometry's vision list only |
 | `external-prescription-browser.mjs` | The same on screen: the External Customer form, its list, the print, the order, K1–K7 at Optometry and not Triage |
-| `backup.mjs` | Automatic backups: encrypted, copied to each place, opened only with the recovery password, restored into an empty database and compared; missing drive, failed dump, damaged file, retention |
+| `backup.mjs` | Automatic backups: encrypted, copied to each place, opened only with the recovery password, restored into an empty database and compared; missing drive, failed dump, damaged file, retention; the restore test, changing places, the nightly task |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 
 The earlier per-phase suites (diagnostics, optical, pharmacy, theatre, stores,

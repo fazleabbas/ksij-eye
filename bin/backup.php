@@ -2,19 +2,22 @@
 /**
  * KSI Eye Centre HMS — automatic backups (see app/Services/BackupService.php).
  *
+ * Step by step, for the server: bin/BACKUP.md
+ *
  *   php bin/backup.php setup FOLDER [SECOND_FOLDER|-] [RCLONE_REMOTE]
  *                                    Choose where backups go and get the recovery password (shown once).
- *                                    e.g. setup D:/ksi-backups E:/ksi-backups gdrive:KSI-Backups
  *   php bin/backup.php run           Make a backup now; this is what the nightly task runs.
+ *   php bin/backup.php test [main|second|cloud|FILE]
+ *                                    Restore the newest backup into a temporary database and check it. Asks
+ *                                    for the recovery password. The live database is only read.
+ *   php bin/backup.php schedule [21:00]
+ *                                    Run it every night (Windows, as Administrator).
+ *   php bin/backup.php place second FOLDER | cloud REMOTE | second - | cloud -
+ *                                    Add, change or remove another place copies go to.
+ *   php bin/backup.php status        What is set up, and how the last backup went.
  *   php bin/backup.php decrypt FILE FOLDER
  *                                    Open a backup with the recovery password: writes config.php and
  *                                    database.sql into an empty FOLDER.
- *
- * To restore on a new server:
- *   1. Install the application code, decrypt the newest backup, and put its config.php in the private folder.
- *   2. php bin/install.php create-db, then import database.sql into that empty database.
- *   3. Copy the "files" folder kept beside the backups to <private>/storage/files.
- *   4. php bin/install.php migrate, grant, crypto-selftest.
  */
 declare(strict_types=1);
 
@@ -37,6 +40,24 @@ function say(string $message): void
     fwrite(STDOUT, $message . PHP_EOL);
 }
 
+function connect(): void
+{
+    Config::load();
+    ini_set('error_log', Config::path('logs') . '/php-error.log');
+    $db = Config::get('db');
+    Database::use(Database::connect($db['migrate_user'], $db['migrate_password']));
+}
+
+function askPassword(): string
+{
+    $password = getenv('KSI_BACKUP_PASSWORD') ?: '';
+    if ($password === '') {
+        fwrite(STDOUT, 'Recovery password: ');
+        $password = (string) fgets(STDIN);
+    }
+    return $password;
+}
+
 try {
     switch ($argv[1] ?? '') {
         case 'setup':
@@ -50,26 +71,12 @@ try {
             say('');
             say('Write it down NOW and keep it away from this server and the cloud drive. It is not stored');
             say('anywhere: without it no backup can ever be opened.');
-            if ($remote !== null) {
-                say('');
-                say('Connect the cloud drive (once): rclone --config "' . BackupService::rcloneConfig() . '" config');
-            }
-            if (PHP_OS_FAMILY === 'Windows') {
-                $php = str_replace('/', '\\', PHP_BINARY);
-                $script = str_replace('/', '\\', __FILE__);
-                say('');
-                say('Run it every night at 21:00 (PowerShell, as Administrator; if the server is off then, it runs when it is next on):');
-                say("  Register-ScheduledTask -TaskName 'KSI Eye Backup' -User SYSTEM -RunLevel Highest "
-                    . "-Action (New-ScheduledTaskAction -Execute '$php' -Argument '\"$script\" run') "
-                    . "-Trigger (New-ScheduledTaskTrigger -Daily -At 21:00) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable)");
-            }
+            say('');
+            say('Next: php bin/backup.php run, then test, then schedule (see bin/BACKUP.md).');
             break;
 
         case 'run':
-            Config::load();
-            ini_set('error_log', Config::path('logs') . '/php-error.log');
-            $db = Config::get('db');
-            Database::use(Database::connect($db['migrate_user'], $db['migrate_password']));
+            connect();
             $result = BackupService::run();
             foreach ($result['copies'] as $copy) {
                 say(($copy['ok'] ? '  OK      ' : '  MISSED  ') . $copy['place'] . ($copy['ok'] ? '' : " — {$copy['error']}"));
@@ -81,21 +88,74 @@ try {
                 $result['file_name'], $result['size_bytes'] / 1048576, $result['patient_files']));
             exit($result['status'] === 'ok' ? 0 : 2);
 
+        case 'test':
+            connect();
+            say('Restoring into a temporary database. The clinic can keep working.');
+            $t = BackupService::test($argv[2] ?? 'main', askPassword(), getenv('KSI_DB_ROOT_USER') ?: 'root', getenv('KSI_DB_ROOT_PASSWORD') ?: '');
+            say("  Backup:          {$t['file']}");
+            say("  Tables restored: {$t['tables']}");
+            foreach ($t['counts'] as $table => [$then, $now]) {
+                say(sprintf('  %-16s %d in the backup, %d now', ucfirst($table) . ':', $then, $now));
+            }
+            say("  Names readable:  {$t['patients_read']} patients tried with the keys in the backup");
+            say("  Patient files:   {$t['files']} found beside the backup");
+            foreach ($t['notes'] as $note) {
+                say("  Note:            $note");
+            }
+            foreach ($t['problems'] as $problem) {
+                say("  PROBLEM:         $problem");
+            }
+            if ($t['problems']) {
+                throw new RuntimeException('The restore test found problems.');
+            }
+            say('RESTORE TEST PASSED. The temporary copy has been deleted.');
+            break;
+
+        case 'schedule':
+            Config::load();
+            $time = $argv[2] ?? '21:00';
+            try {
+                BackupService::schedule($time, PHP_BINARY, __FILE__);
+            } catch (RuntimeException $e) {
+                throw new RuntimeException($e->getMessage() . (str_contains($e->getMessage(), 'powershell') ? ' (Open Command Prompt as Administrator?)' : ''));
+            }
+            say("A backup now runs every night at $time. If the server is off then, it runs when it is next on.");
+            break;
+
+        case 'place':
+            if (!isset($argv[2], $argv[3])) {
+                throw new RuntimeException('Usage: php bin/backup.php place second FOLDER | cloud REMOTE (or - to remove)');
+            }
+            Config::load();
+            BackupService::setPlace($argv[2], $argv[3] === '-' ? null : $argv[3]);
+            say($argv[3] === '-' ? 'Removed. Copies already there are left as they are.' : "Backups will also be copied to {$argv[3]}. Make one now: php bin/backup.php run");
+            break;
+
+        case 'status':
+            connect();
+            $settings = BackupService::settings();
+            say('  This server:   ' . $settings['folder']);
+            say('  Second drive:  ' . ($settings['second_folder'] ?: 'not set up'));
+            say('  Cloud drive:   ' . ($settings['remote'] ?: 'not set up'));
+            if (PHP_OS_FAMILY === 'Windows') {
+                $task = BackupService::task();
+                say('  Every night:   ' . ($task === null ? 'not scheduled (or this window is not run as Administrator)' : "next at {$task['next']}"));
+            }
+            $status = BackupService::status();
+            say('  Last good one: ' . ($status['last_good']['file_name'] ?? 'none yet'));
+            say('  ' . ($status['problem'] ?? $status['note'] ?? 'All is well.'));
+            break;
+
         case 'decrypt':
             if (!isset($argv[2], $argv[3])) {
                 throw new RuntimeException('Usage: php bin/backup.php decrypt FILE FOLDER');
             }
-            $password = getenv('KSI_BACKUP_PASSWORD') ?: '';
-            if ($password === '') {
-                fwrite(STDOUT, 'Recovery password: ');
-                $password = (string) fgets(STDIN);
-            }
-            BackupService::decrypt($argv[2], $password, rtrim($argv[3], '/\\'));
+            BackupService::decrypt($argv[2], askPassword(), rtrim($argv[3], '/\\'));
             say("Opened into {$argv[3]}: config.php and database.sql. They hold patient data and keys in the clear — delete them when done.");
             break;
 
         default:
-            throw new RuntimeException('Usage: php bin/backup.php setup|run|decrypt');
+            throw new RuntimeException('Usage: php bin/backup.php setup|run|test|schedule|place|status|decrypt');
     }
 } catch (Throwable $e) {
     // The nightly task has no screen, so the reason is also kept in the log.
