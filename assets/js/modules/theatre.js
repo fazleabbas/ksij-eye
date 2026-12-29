@@ -210,6 +210,7 @@ async function thOpenBooking(bookingId = null, recommendationId = null) {
     document.getElementById('th-sched-date').value = local.toISOString().slice(0, 10);
     document.getElementById('th-sched-time').value = local.toTimeString().slice(0, 5);
     thFillBiometry(booking.biometry);
+    TH.bioCache = null;
   } else {
     modal.querySelector('.modal-title').textContent = 'New theatre booking';
     document.getElementById('th-booking-save').textContent = 'Book the case';
@@ -341,6 +342,20 @@ function thDayCount() {
   uiDayCount(document.getElementById('th-day-count'), 'theatre', date, TH.patient?.id, TH.editing?.id);
 }
 
+const thBiometrySource = b => `Optometry, visit ${KSI.esc(b.visit_no)}, ${KSI.fmtDate(b.recorded_at)}${b.recorded_by ? ` by ${KSI.esc(b.recorded_by)}` : ''}`;
+
+/** The lens and measurements of a case, and where they came from when Optometry's were attached. */
+function thBiometryFacts(biometry) {
+  if (!biometry) return '';
+  const fact = (label, value) => `<div><span class="pcd-label">${label}</span><span class="pcd-value">${value}</span></div>`;
+  return `<div class="diag-report-facts th-biometry">
+      ${fact('IOL', `${KSI.esc(biometry.iol_model || '—')} ${biometry.iol_power ?? ''}`)}
+      ${fact('Axial length', `${biometry.axial_length ?? '—'} mm`)}
+      ${fact('Steep K', biometry.steep_k ?? '—')}
+      ${fact('Flat K', biometry.flat_k ?? '—')}
+    </div>${biometry.from_optometry ? `<div class="muted-note">Attached from ${thBiometrySource(biometry.from_optometry)}.</div>` : ''}`;
+}
+
 function thFillBiometry(biometry) {
   const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value ?? ''; };
   set('th-bio-model', biometry?.iol_model);
@@ -365,8 +380,9 @@ async function thAutoBiometry() {
   if (!note) return;
   const patientId = TH.patient?.id;
   const eye = uiRadioValue('th-eye');
-  // Editing keeps the booking's own figures.
-  if (TH.editing || !TH.biometryNeeded || !patientId) {
+  const saved = TH.editing?.biometry;
+  // Editing keeps the booking's own figures; one without any is filled like a new booking.
+  if (!TH.biometryNeeded || !patientId || (saved && !saved.from_optometry)) {
     note.style.display = 'none';
     return;
   }
@@ -383,7 +399,6 @@ async function thAutoBiometry() {
   // The patient, surgery or eye may have changed while waiting.
   if (TH.patient?.id !== patientId || uiRadioValue('th-eye') !== eye || !TH.biometryNeeded) return;
   const data = TH.bioCache.biometry;
-  const source = b => `Optometry, visit ${KSI.esc(b.visit_no)}, ${KSI.fmtDate(b.recorded_at)}${b.recorded_by ? ` by ${KSI.esc(b.recorded_by)}` : ''}`;
   note.style.display = '';
   // No eye yet: say what Optometry has, so it is clear choosing the eye fills it in.
   if (!eye) {
@@ -398,14 +413,15 @@ async function thAutoBiometry() {
   if (eye === 'both') {
     thFillBiometry(null);
     note.innerHTML = `<div><strong>Both eyes:</strong> enter the figures for this operation. From Optometry —
-      Right: ${data.right ? `${summary(data.right)} (${source(data.right)})` : 'none recorded'};
-      Left: ${data.left ? `${summary(data.left)} (${source(data.left)})` : 'none recorded'}.</div>`;
+      Right: ${data.right ? `${summary(data.right)} (${thBiometrySource(data.right)})` : 'none recorded'};
+      Left: ${data.left ? `${summary(data.left)} (${thBiometrySource(data.left)})` : 'none recorded'}.</div>`;
     return;
   }
   const found = data[eye];
-  thFillBiometry(found);
+  // On an unchanged eye, anything Theatre had already typed (the IOL, say) stays beside Optometry's figures.
+  thFillBiometry(saved && eye === TH.editing.eye ? saved : found);
   note.innerHTML = found
-    ? `<div><strong>Filled from ${source(found)}.</strong> Check the figures and change them if needed — the Optometry record stays as it is.</div>`
+    ? `<div><strong>Filled from ${thBiometrySource(found)}.</strong> Check the figures and change them if needed — the Optometry record stays as it is.</div>`
     : `<div>No biometry has been recorded in Optometry for the ${eye} eye. Enter it here.</div>`;
 }
 
@@ -618,6 +634,7 @@ function thRenderPreopPanel() {
     ${p.status === 'on_hold' ? `<div class="alert alert-warning">On hold: ${KSI.esc(p.hold_reason || '')}</div>` : ''}
     ${locked ? '<div class="cl-lock-note">This assessment can no longer be changed. Add an addendum instead.</div>' : ''}
 
+    ${thBiometryFacts(b.biometry)}
     <div class="form-grid">
       <div class="form-group"><label class="form-label">Vision right</label><input class="form-input" id="th-pre-va-r" data-field="va_right" maxlength="8" value="${KSI.esc(value(p.va_right))}" ${locked ? 'disabled' : ''}></div>
       <div class="form-group"><label class="form-label">Vision left</label><input class="form-input" id="th-pre-va-l" data-field="va_left" maxlength="8" value="${KSI.esc(value(p.va_left))}" ${locked ? 'disabled' : ''}></div>
@@ -634,7 +651,7 @@ function thRenderPreopPanel() {
           <input type="number" class="form-input" id="th-pre-bp-d" data-field="bp_diastolic" placeholder="80" value="${value(p.bp_diastolic)}" ${locked ? 'disabled' : ''}>
         </div>
       </div>
-      <div class="form-group"><label class="form-label">Blood sugar (mmol/L)</label><input type="number" step="0.1" class="form-input" id="th-pre-sugar" data-field="blood_sugar" value="${value(p.blood_sugar)}" ${locked ? 'disabled' : ''}></div>
+      <div class="form-group"><label class="form-label">Blood sugar (mmol/L)</label><input class="form-input" id="th-pre-sugar" data-field="blood_sugar" maxlength="20" placeholder="e.g. 7.4 or HI" value="${KSI.esc(value(p.blood_sugar))}" ${locked ? 'disabled' : ''}></div>
     </div>
     <div class="form-grid">
       <div class="form-group" data-field="fasting_since"><label class="form-label">Fasting since</label>
@@ -804,12 +821,7 @@ function thRenderOperationPanel() {
       ${uiBadge('theatreStatus', b.status)}
     </div>
     ${uiPatientCard(b.patient)}
-    ${b.biometry ? `<div class="diag-report-facts">
-      <div><span class="pcd-label">IOL</span><span class="pcd-value">${KSI.esc(b.biometry.iol_model || '—')} ${b.biometry.iol_power ?? ''}</span></div>
-      <div><span class="pcd-label">Axial length</span><span class="pcd-value">${b.biometry.axial_length ?? '—'} mm</span></div>
-      <div><span class="pcd-label">Steep K</span><span class="pcd-value">${b.biometry.steep_k ?? '—'}</span></div>
-      <div><span class="pcd-label">Flat K</span><span class="pcd-value">${b.biometry.flat_k ?? '—'}</span></div>
-    </div>` : ''}
+    ${thBiometryFacts(b.biometry)}
     ${b.preop?.anaesthesia_type ? `<div class="muted-note">Pre-op planned ${b.preop.anaesthesia_type === 'local' ? 'local' : 'general'} anaesthesia.</div>` : ''}
     ${locked ? '<div class="cl-lock-note">This record can no longer be changed. Add an addendum instead.</div>' : ''}
 
@@ -1395,13 +1407,7 @@ async function thOpenCase(id) {
       <div><span class="pcd-label">Bill</span><span class="pcd-value">${booking.bill ? `${KSI.esc(booking.bill.bill_no)} · ${KSI.esc(uiLabel('billStatus', booking.bill.status))}` : 'Not billed'}</span></div>
     </div>
     ${(booking.procedures || []).length ? `<div class="cl-note">Procedures: ${booking.procedures.map(x => `${KSI.esc(x.name)}${x.quantity > 1 ? ` ×${x.quantity}` : ''}`).join(', ')}</div>` : ''}
-    ${booking.biometry ? `<div class="form-label" style="margin-top:12px">Lens and biometry</div>
-      <div class="diag-report-facts">
-        <div><span class="pcd-label">IOL</span><span class="pcd-value">${KSI.esc(booking.biometry.iol_model || '—')} ${booking.biometry.iol_power ?? ''}</span></div>
-        <div><span class="pcd-label">Axial length</span><span class="pcd-value">${booking.biometry.axial_length ?? '—'} mm</span></div>
-        <div><span class="pcd-label">Steep K</span><span class="pcd-value">${booking.biometry.steep_k ?? '—'}</span></div>
-        <div><span class="pcd-label">Flat K</span><span class="pcd-value">${booking.biometry.flat_k ?? '—'}</span></div>
-      </div>` : ''}
+    ${booking.biometry ? `<div class="form-label" style="margin-top:12px">Lens and biometry</div>${thBiometryFacts(booking.biometry)}` : ''}
 
     ${p ? `<div class="form-label" style="margin-top:12px">Pre-op</div>
       <div class="diag-report-facts">

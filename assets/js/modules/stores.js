@@ -229,7 +229,7 @@ function stRenderMine() {
     <td>
       <div class="row-actions">
         <button class="action-btn action-view" onclick="stOpenRequisition(${r.id})">View</button>
-        ${r.status === 'draft' ? `<button class="action-btn action-edit" onclick="stEditRequisition(${r.id})">Edit</button>` : ''}
+        ${stMayFinishDraft(r) ? `<button class="action-btn action-edit" onclick="stEditRequisition(${r.id})">Edit</button>` : ''}
       </div>
     </td>
   </tr>`).join('');
@@ -302,14 +302,18 @@ function stRenderRequests() {
   </tr>`).join('');
 }
 
+/** The server lets the person who wrote a draft, and the Store Manager, finish it; the rest of the department only reads it. */
+function stMayFinishDraft(requisition) {
+  return requisition.status === 'draft' && KSI.can('requisitions.create')
+    && (requisition.created_by_id === KSI.user?.id || KSI.can('requisitions.manage'));
+}
+
 async function stOpenRequisition(id) {
   const { requisition } = await KSI.get(`stores/requisitions/${id}`);
   ST.current = requisition;
   const deciding = requisition.status === 'submitted' && KSI.can('requisitions.manage');
   const issuing = ['approved', 'partly_issued'].includes(requisition.status) && KSI.can('requisitions.manage');
-  // The server lets the person who wrote a draft, and the Store Manager, finish it.
-  const ownDraft = requisition.status === 'draft' && KSI.can('requisitions.create')
-    && (requisition.created_by_id === KSI.user?.id || KSI.can('requisitions.manage'));
+  const ownDraft = stMayFinishDraft(requisition);
   document.getElementById('st-reqd-title').textContent = `Requisition ${requisition.requisition_no}`;
   document.getElementById('st-reqd-subtitle').textContent =
     `${requisition.department} · raised by ${requisition.created_by} · ${uiLabel('requisitionPriority', requisition.priority)}`;

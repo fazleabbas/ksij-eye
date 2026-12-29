@@ -305,7 +305,7 @@ final class PatientRecordService
             $rows[] = [
                 'source' => 'triage', 'date' => $r['visit_date'], 'reference' => $r['visit_no'], 'by' => $r['by_name'] ?: null,
                 'bp_systolic' => $whole($r['bp_systolic']), 'bp_diastolic' => $whole($r['bp_diastolic']),
-                'blood_sugar' => $r['blood_sugar_mmol'] === null ? null : (float) $r['blood_sugar_mmol'], 'blood_sugar_type' => $r['blood_sugar_type'],
+                'blood_sugar' => $r['blood_sugar_mmol'], 'blood_sugar_type' => $r['blood_sugar_type'],
                 'weight_kg' => $r['weight_kg'] === null ? null : (float) $r['weight_kg'],
                 'va_right' => $r['va_unaided_right'], 'va_left' => $r['va_unaided_left'],
                 'va_aided_right' => $r['va_aided_right'], 'va_aided_left' => $r['va_aided_left'],
@@ -323,7 +323,7 @@ final class PatientRecordService
             $rows[] = [
                 'source' => 'preop', 'date' => Format::localDate($r['cleared_at'] ?? $r['created_at']), 'reference' => $r['booking_no'], 'by' => $r['by_name'] ?: null,
                 'bp_systolic' => $whole($r['bp_systolic']), 'bp_diastolic' => $whole($r['bp_diastolic']),
-                'blood_sugar' => $r['blood_sugar'] === null ? null : (float) $r['blood_sugar'], 'blood_sugar_type' => null, 'weight_kg' => null,
+                'blood_sugar' => $r['blood_sugar'], 'blood_sugar_type' => null, 'weight_kg' => null,
                 'va_right' => $r['va_right'], 'va_left' => $r['va_left'], 'va_aided_right' => null, 'va_aided_left' => null,
                 'iop_right' => $whole($r['iop_right']), 'iop_left' => $whole($r['iop_left']), 'pain_score' => null, 'remarks' => null,
             ];

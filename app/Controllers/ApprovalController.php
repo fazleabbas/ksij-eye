@@ -67,6 +67,10 @@ final class ApprovalController
             $where[] = 'a.type = :type';
             $params['type'] = $request->query('type');
         }
+        if ($request->query('discount_type') !== '') {
+            $where[] = "a.type = 'discount' AND a.discount_type = :discount_type";
+            $params['discount_type'] = $request->query('discount_type');
+        }
         foreach (['from' => '>=', 'to' => '<'] as $key => $operator) {
             $value = $request->query($key);
             if ($value === '') {
@@ -96,7 +100,20 @@ final class ApprovalController
         $order = $status === 'pending' ? 'a.id ASC' : 'a.decided_at DESC';
         $rows = Database::all(self::SELECT . "$sqlWhere ORDER BY $order LIMIT $perPage OFFSET $offset", $params);
 
-        return ['approvals' => array_map([$this, 'present'], $rows), 'total' => $total, 'page' => $page, 'per_page' => $perPage] + $this->count();
+        return ['approvals' => array_map([$this, 'present'], $rows), 'total' => $total, 'page' => $page, 'per_page' => $perPage,
+            'discount_types' => $this->discountTypes()] + $this->count();
+    }
+
+    /** Every discount type to filter by: those on the list now, and any since removed that past requests used. */
+    private function discountTypes(): array
+    {
+        return array_column(Database::all(
+            "SELECT label, MIN(sort_order) AS sort_order FROM (
+                SELECT label, sort_order FROM lookup_values WHERE list_code = 'discount_type' AND is_active = 1
+                UNION ALL
+                SELECT DISTINCT discount_type, 9999 FROM approval_requests WHERE type = 'discount' AND discount_type <> ''
+             ) t GROUP BY label ORDER BY sort_order, label"
+        ), 'label');
     }
 
     /** Pending counts by type (sidebar badge and queue cards). */

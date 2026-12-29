@@ -151,7 +151,7 @@ final class TheatreService
         $row = self::find($id);
         $booking = self::present($row);
         $booking['procedures'] = self::procedures($id);
-        $booking['biometry'] = self::biometry($id);
+        $booking['biometry'] = self::biometryFor($row);
         $booking['preop'] = self::preop($id, $ctx);
         $booking['operation'] = self::operation($id, $ctx);
         $booking['postop_visits'] = self::postopVisits($id, $ctx);
@@ -278,6 +278,57 @@ final class TheatreService
               WHERE tp.booking_id = :b ORDER BY pi.name',
             ['b' => $bookingId]
         ));
+    }
+
+    /** The patient's latest completed Optometry biometry for each eye, however old, with who and when. */
+    public static function optometryBiometry(int $patientId): array
+    {
+        $out = [];
+        foreach (['right', 'left'] as $eye) {
+            $row = Database::one(
+                "SELECT ob.*, a.completed_at, v.visit_no, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS recorded_by
+                   FROM optometry_biometry ob
+                   JOIN optometry_assessments a ON a.id = ob.assessment_id
+                   JOIN visits v ON v.id = a.visit_id
+                   LEFT JOIN users u ON u.id = a.completed_by
+                  WHERE a.patient_id = :p AND a.status = 'completed' AND ob.eye = :e
+                  ORDER BY a.completed_at DESC, a.id DESC LIMIT 1",
+                ['p' => $patientId, 'e' => $eye]
+            );
+            $out[$eye] = $row === null ? null : \App\Controllers\OptometryController::biometryRow($row) + [
+                'recorded_at' => Format::utc($row['completed_at']), 'recorded_by' => $row['recorded_by'], 'visit_no' => $row['visit_no'],
+            ];
+        }
+        return $out;
+    }
+
+    private static function isCataract(?int $surgeryItemId): bool
+    {
+        return $surgeryItemId !== null && str_contains(
+            mb_strtolower((string) Database::value('SELECT name FROM price_items WHERE id = :id', ['id' => $surgeryItemId])), 'cataract');
+    }
+
+    /**
+     * The biometry of a case. Until a cataract case goes to theatre, one booked without its
+     * measurements shows Optometry's latest for that eye ('from_optometry' says whose); clearing
+     * the patient at Pre-Op saves them on the case. Anything Theatre typed itself is kept. With
+     * both eyes on one booking there is no telling which to take, so Theatre enters those.
+     */
+    private static function biometryFor(array $booking): ?array
+    {
+        $own = self::biometry((int) $booking['id']);
+        if (($own['axial_length'] ?? null) !== null || ($own['steep_k'] ?? null) !== null
+            || !in_array($booking['status'], ['booked', 'cleared'], true) || !in_array($booking['eye'], ['right', 'left'], true)
+            || !self::isCataract($booking['surgery_item_id'] === null ? null : (int) $booking['surgery_item_id'])) {
+            return $own;
+        }
+        $found = self::optometryBiometry((int) $booking['patient_id'])[$booking['eye']];
+        if ($found === null) {
+            return $own;
+        }
+        $source = array_intersect_key($found, array_flip(['recorded_at', 'recorded_by', 'visit_no']));
+        $typed = array_filter($own ?? [], static fn (mixed $v) => $v !== null && $v !== '');
+        return $typed + array_diff_key($found, $source) + ['from_optometry' => $source];
     }
 
     public static function biometry(int $bookingId): ?array
@@ -681,7 +732,7 @@ final class TheatreService
             'iop_left' => $r['iop_left'] === null ? null : (int) $r['iop_left'],
             'bp_systolic' => $r['bp_systolic'] === null ? null : (int) $r['bp_systolic'],
             'bp_diastolic' => $r['bp_diastolic'] === null ? null : (int) $r['bp_diastolic'],
-            'blood_sugar' => $r['blood_sugar'] === null ? null : (float) $r['blood_sugar'],
+            'blood_sugar' => $r['blood_sugar'],
             'fasting_since' => Format::utc($r['fasting_since']),
             'icd10_code_id' => $r['icd10_code_id'] === null ? null : (int) $r['icd10_code_id'],
             'diagnosis' => $r['icd_code'] === null ? null : "{$r['icd_code']} — {$r['icd_description']}",
@@ -727,6 +778,10 @@ final class TheatreService
                 throw HttpException::conflict('locked', 'The time for correcting this assessment has passed. Add an addendum instead.');
             }
             if ($clear) {
+                $biometry = self::biometryFor($booking);
+                if (isset($biometry['from_optometry'])) {
+                    self::saveBiometry($bookingId, $biometry, $ctx->userId);
+                }
                 self::assertClearable($booking, $data);
             }
             $values = [
@@ -816,13 +871,10 @@ final class TheatreService
                 $errors["checks.$check"] = $message;
             }
         }
-        if ($booking['surgery_item_id'] !== null) {
-            $isCataract = str_contains(mb_strtolower((string) Database::value('SELECT name FROM price_items WHERE id = :id', ['id' => (int) $booking['surgery_item_id']])), 'cataract');
-            if ($isCataract) {
-                $biometry = Database::one('SELECT axial_length, steep_k FROM theatre_cataract_biometry WHERE booking_id = :b', ['b' => (int) $booking['id']]);
-                if ($biometry === null || ($biometry['axial_length'] === null && $biometry['steep_k'] === null)) {
-                    $errors['biometry'] = 'A cataract case needs its biometry (axial length or steep K) before clearance.';
-                }
+        if (self::isCataract($booking['surgery_item_id'] === null ? null : (int) $booking['surgery_item_id'])) {
+            $biometry = Database::one('SELECT axial_length, steep_k FROM theatre_cataract_biometry WHERE booking_id = :b', ['b' => (int) $booking['id']]);
+            if ($biometry === null || ($biometry['axial_length'] === null && $biometry['steep_k'] === null)) {
+                $errors['biometry'] = 'A cataract case needs its biometry (axial length or steep K) before clearance.';
             }
         }
         if ($errors !== []) {
@@ -1091,7 +1143,7 @@ final class TheatreService
             'iop_left' => $r['iop_left'] === null ? null : (int) $r['iop_left'],
             'bp_systolic' => $r['bp_systolic'] === null ? null : (int) $r['bp_systolic'],
             'bp_diastolic' => $r['bp_diastolic'] === null ? null : (int) $r['bp_diastolic'],
-            'blood_sugar' => $r['blood_sugar'] === null ? null : (float) $r['blood_sugar'],
+            'blood_sugar' => $r['blood_sugar'],
             'pain_score' => $r['pain_score'] === null ? null : (int) $r['pain_score'],
             'wound_status' => $r['wound_status'],
             'eye_exam' => Crypto::decrypt($r['eye_exam_enc'], 'theatre_postop.eye_exam'),

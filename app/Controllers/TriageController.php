@@ -26,7 +26,7 @@ final class TriageController extends ClinicalStageController
             'bp_systolic' => $in->int('bp_systolic', 50, 260),
             'bp_diastolic' => $in->int('bp_diastolic', 30, 160),
             'blood_sugar_type' => $in->enum('blood_sugar_type', ['fasting', 'random']),
-            'blood_sugar_mmol' => $in->decimal('blood_sugar_mmol', 1, 40, 0.1),
+            'blood_sugar_mmol' => $in->bloodSugar('blood_sugar_mmol', 1, 40),
             'weight_kg' => $in->decimal('weight_kg', 1, 300, 0.1),
             'height_m' => $in->decimal('height_m', 0.3, 2.5, 0.01),
             'iop_right' => $in->int('iop_right', 0, 80),
@@ -48,7 +48,8 @@ final class TriageController extends ClinicalStageController
         } elseif ($d['bp_systolic'] !== null && $d['bp_diastolic'] !== null && $d['bp_systolic'] <= $d['bp_diastolic']) {
             $in->error('bp_systolic', 'Systolic must be higher than diastolic.');
         }
-        if ($d['blood_sugar_mmol'] !== null && $d['blood_sugar_type'] === null && !$in->hasError('blood_sugar_type')) {
+        // Letters ("HI", "Not done") may stand without saying which test it was.
+        if (is_numeric($d['blood_sugar_mmol']) && $d['blood_sugar_type'] === null && !$in->hasError('blood_sugar_type')) {
             $in->error('blood_sugar_type', 'Choose fasting or random.');
         }
         if (!$d['is_emergency']) {
@@ -157,7 +158,7 @@ final class TriageController extends ClinicalStageController
             'bp_systolic' => ClinicalService::toInt($r['bp_systolic']),
             'bp_diastolic' => ClinicalService::toInt($r['bp_diastolic']),
             'blood_sugar_type' => $r['blood_sugar_type'],
-            'blood_sugar_mmol' => ClinicalService::toFloat($r['blood_sugar_mmol']),
+            'blood_sugar_mmol' => $r['blood_sugar_mmol'],
             'weight_kg' => ClinicalService::toFloat($r['weight_kg']),
             'height_m' => ClinicalService::toFloat($r['height_m']),
             'bmi' => ClinicalService::toFloat($r['bmi']),

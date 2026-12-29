@@ -537,11 +537,16 @@ function clFollowUpNote(prefix, followUp) {
 }
 
 // ── Readouts ──
+/** Blood sugar may be a figure or letters ("HI"); only a figure gets the unit. Plain text: escape it where it is shown. */
+function clSugar(value, type) {
+  return `${value}${Number.isNaN(Number(value)) ? '' : ' mmol/L'}${type ? ` (${type})` : ''}`;
+}
+
 function clTriageReadout(t) {
   if (!t) return '';
   const fields = [
     ['Blood pressure', t.bp_systolic ? `${t.bp_systolic}/${t.bp_diastolic} mmHg` : '—'],
-    ['Blood sugar', t.blood_sugar_mmol != null ? `${t.blood_sugar_mmol} mmol/L (${t.blood_sugar_type})` : '—'],
+    ['Blood sugar', t.blood_sugar_mmol != null ? clSugar(t.blood_sugar_mmol, t.blood_sugar_type) : '—'],
     ['Weight / height', `${t.weight_kg ?? '—'} kg / ${t.height_m ?? '—'} m`],
     ['BMI', t.bmi ?? '—'],
     ['Unaided VA R / L', clEyePair(t.va_unaided_right, t.va_unaided_left)],
@@ -734,7 +739,7 @@ function clVitalsHtml(data) {
   return `<div class="triage-readout cl-vitals">${title}${rows.map(v => {
     const facts = [
       v.bp_systolic && ['BP', `${v.bp_systolic}/${v.bp_diastolic ?? '—'}`],
-      v.blood_sugar != null && ['Sugar', `${v.blood_sugar} mmol/L${v.blood_sugar_type ? ` (${v.blood_sugar_type})` : ''}`],
+      v.blood_sugar != null && ['Sugar', clSugar(v.blood_sugar, v.blood_sugar_type)],
       v.weight_kg != null && ['Weight', `${v.weight_kg} kg`],
       (v.va_right || v.va_left) && ['VA R / L', clEyePair(v.va_right, v.va_left)],
       (v.va_aided_right || v.va_aided_left) && ['Aided VA R / L', clEyePair(v.va_aided_right, v.va_aided_left)],

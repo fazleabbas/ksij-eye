@@ -59,7 +59,7 @@
                 </div>
                 <div class="form-group" style="margin:0">
                   <label class="form-label">Blood sugar (mmol/L)</label>
-                  <input type="number" class="form-input" min="1" max="40" step="0.1" data-field="blood_sugar_mmol">
+                  <input class="form-input" maxlength="20" placeholder="e.g. 7.4 or HI" data-field="blood_sugar_mmol">
                 </div>
               </div>
               <div class="vitals-grid" style="margin-bottom:12px">

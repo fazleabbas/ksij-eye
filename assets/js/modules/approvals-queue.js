@@ -334,18 +334,39 @@ const apHistoryFilterChanged = uiDebounce(() => {
   apLoadHistory();
 });
 
+/** Discount types apply to discounts only: the box goes away when another kind of request is chosen. */
+function apHistoryTypeChanged() {
+  const type = document.getElementById('ah-filter-type').value;
+  const box = document.getElementById('ah-filter-discount');
+  const applies = type === '' || type === 'discount';
+  box.style.display = applies ? '' : 'none';
+  if (!applies) box.value = '';
+  apHistoryFilterChanged();
+}
+
+/** The choices come with the decisions, so a type an administrator adds is there at once. */
+function apFillDiscountTypes(types) {
+  const box = document.getElementById('ah-filter-discount');
+  const chosen = box.value;
+  const labels = chosen && !types.includes(chosen) ? [...types, chosen] : types;
+  admFillSelect('ah-filter-discount', 'All Discount Types', labels.map(t => [t, t]));
+  box.value = chosen;
+}
+
 async function apLoadHistory() {
   uiTableMessage('ah-tbody', 9, 'Loading decisions…');
   try {
     const data = await KSI.get('approvals', {
       status: APPR_UI.historyTab,
       type: document.getElementById('ah-filter-type').value,
+      discount_type: document.getElementById('ah-filter-discount').value,
       search: document.getElementById('ah-search').value.trim(),
       from: document.getElementById('ah-from').value,
       to: document.getElementById('ah-to').value,
       page: APPR_UI.historyPage,
       per_page: APPR_UI.perPage,
     });
+    apFillDiscountTypes(data.discount_types);
     if (!data.approvals.length) {
       uiTableMessage('ah-tbody', 9, 'No decisions match the filters.');
     } else {

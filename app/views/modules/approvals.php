@@ -79,7 +79,7 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input type="text" class="search-input" id="ah-search" placeholder="Patient, REG or document number…" oninput="apHistoryFilterChanged()" maxlength="80">
             </div>
-            <select class="filter-select" id="ah-filter-type" onchange="apHistoryFilterChanged()">
+            <select class="filter-select" id="ah-filter-type" onchange="apHistoryTypeChanged()">
               <option value="">All Types</option>
               <option value="discount">Discount</option>
               <option value="bill_cancellation">Bill Cancellation</option>
@@ -87,6 +87,9 @@
               <option value="diagnostic_cancellation">Diagnostic Cancellation</option>
               <option value="optical_cancellation">Spectacle Cancellation</option>
               <option value="theatre_cancellation">Theatre Cancellation</option>
+            </select>
+            <select class="filter-select" id="ah-filter-discount" onchange="apHistoryFilterChanged()" title="Discount type">
+              <option value="">All Discount Types</option>
             </select>
             <input type="date" class="filter-select" id="ah-from" data-default-today onchange="apHistoryFilterChanged()" title="Decided from">
             <input type="date" class="filter-select" id="ah-to" data-default-today onchange="apHistoryFilterChanged()" title="Decided to">

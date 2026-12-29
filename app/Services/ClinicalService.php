@@ -139,14 +139,26 @@ final class ClinicalService
         ];
     }
 
-    /** How many patients this clinician has completed at a stage: today, this month and altogether. */
+    /**
+     * How many patients this clinician has completed at a stage: today, this month and altogether.
+     * A doctor's number also takes in the Pre-Op assessments they cleared and the Post-Op reviews
+     * they completed.
+     */
     public static function attended(string $stage, int $userId): array
     {
         $table = self::STAGES[$stage]['table'];
+        $done = "SELECT completed_at FROM $table WHERE completed_by = :u AND completed_at IS NOT NULL";
+        $params = ['u' => $userId];
+        if ($stage === 'ophthalmology') {
+            // A case put on hold after clearance is not done, so only 'cleared' counts.
+            $done .= " UNION ALL SELECT completed_at FROM theatre_preop_assessments WHERE completed_by = :u2 AND completed_at IS NOT NULL AND status = 'cleared'
+                       UNION ALL SELECT completed_at FROM theatre_postop_visits WHERE completed_by = :u3 AND completed_at IS NOT NULL";
+            $params += ['u2' => $userId, 'u3' => $userId];
+        }
         $row = Database::one(
             "SELECT COUNT(*) AS total, COALESCE(SUM(completed_at >= :today), 0) AS today, COALESCE(SUM(completed_at >= :month), 0) AS month
-               FROM $table WHERE completed_by = :u AND completed_at IS NOT NULL",
-            ['today' => Format::localTodayUtcStart(), 'month' => Format::localDateToUtc(substr(Format::localToday(), 0, 7) . '-01'), 'u' => $userId]
+               FROM ($done) AS done",
+            $params + ['today' => Format::localTodayUtcStart(), 'month' => Format::localDateToUtc(substr(Format::localToday(), 0, 7) . '-01')]
         );
         return array_map('intval', $row);
     }

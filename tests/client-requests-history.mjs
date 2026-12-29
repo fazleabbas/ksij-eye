@@ -51,7 +51,7 @@ equal('one that did not go as planned says so', changed?.actual_procedure, 'Stop
 // ─── Vital signs ──────────────────────────────────────────────────────────
 const vitals = (await historyOf()).vitals;
 const pre = vitals.find(v => v.source === 'preop' && v.reference === first.booking_no);
-equal('pre-op vital signs are there', [pre?.bp_systolic, pre?.bp_diastolic, pre?.blood_sugar, pre?.va_right, pre?.iop_right], [151, 92, 7.4, '6/18', 17]);
+equal('pre-op vital signs are there', [pre?.bp_systolic, pre?.bp_diastolic, pre?.blood_sugar, pre?.va_right, pre?.iop_right], [151, 92, '7.4', '6/18', 17]);
 equal('under the local date', pre?.date, sql("SELECT DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+03:00'))"));
 await put(`theatre/bookings/${first.id}/postop`, { complete: true, visit_date: pre.date, va_right: '6/12', iop_right: 14, pain_score: 2 });
 check('and post-op reviews', (await historyOf()).vitals.some(v => v.source === 'postop' && v.va_right === '6/12' && v.pain_score === 2));

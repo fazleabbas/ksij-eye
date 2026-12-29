@@ -73,6 +73,8 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `client-requests-history-browser.mjs` | The history panel beside Pre-Op, In Theatre, Post-Op, the theatre booking and Diagnosis Report; history and additional findings shown as they are typed in Ophthalmology and Optometry |
 | `client-requests-nursing.mjs` | Nursing Interaction (who may write, read and correct; no bill; in the history); sending to Optometry for biometry and back to the doctor's draft; "Completed by me" counts; counter sales to a registered patient under their file number |
 | `client-requests-nursing-browser.mjs` | The same on screen, and finishing a requisition draft from its window |
+| `client-requests-quick.mjs` | 29 December requests, step 1: the "Completed by me" permission and Pre-Op/Post-Op in a doctor's number; Discount History by discount type; blood sugar in letters; Optometry's biometry attached to theatre bookings made without it; requisition drafts |
+| `client-requests-quick-browser.mjs` | The same on screen |
 | `backup.mjs` | Automatic backups: encrypted, copied to each place, opened only with the recovery password, restored into an empty database and compared; missing drive, failed dump, damaged file, retention |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 

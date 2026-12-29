@@ -58,6 +58,7 @@ return static function (PDO $pdo): void {
         ['optometry.investigations.request', 'Clinical', 'Request investigations from an optometry assessment'],
         ['ophthalmology.results.view', 'Clinical', 'See test results and theatre notes in patient history; told when results are ready'],
 
+        ['clinical.attended.view', 'Clinical', "See their own 'Completed by me' number above the queue"],
         ['nursing.view', 'Clinical', 'View nursing interactions'],
         ['nursing.record', 'Clinical', 'Record nursing interactions: irrigation, subconjunctival injection, IM medication'],
 
@@ -175,7 +176,7 @@ return static function (PDO $pdo): void {
         'cashier' => ['Cashier', 'Billing, payments, discount and refund requests.', 'amber', true, false, [
             'dashboard.view', 'patients.view', 'visits.view', 'payments.*', 'refunds.*', 'reports.view', 'reports.financial', ...$selfService]],
         'clinical' => ['Clinical', 'Nursing and clinical support — triage, optometry, theatre nursing.', 'teal', true, false, [
-            'dashboard.view', 'patients.view', 'visits.view', 'visits.emergency', 'triage.*', 'optometry.*', 'ophthalmology.view', 'clinical.medical_history', 'nursing.*',
+            'dashboard.view', 'patients.view', 'visits.view', 'visits.emergency', 'triage.*', 'optometry.*', 'ophthalmology.view', 'clinical.medical_history', 'clinical.attended.view', 'nursing.*',
             'theatre.booking.view', 'theatre.preop.*', 'theatre.intraop.*', 'theatre.postop.*', 'theatre.history.view',
             'diagnostics.booking.view', 'diagnostics.booking.manage', 'diagnostics.booking.checkin', 'diagnostics.booking.cancel',
             'diagnostics.report.view', 'diagnostics.report.record', 'diagnostics.history.view', 'diagnostics.nocharge.request',
@@ -183,10 +184,10 @@ return static function (PDO $pdo): void {
         // Optometry with test results (the Clinical role, shared with triage nurses, sees status only).
         'optometrist' => ['Optometrist', 'Optometry — refraction, biometry, investigations and their results.', 'teal', true, false, [
             'dashboard.view', 'patients.view', 'patients.files.view', 'visits.view', 'triage.view', 'optometry.*', 'ophthalmology.view',
-            'clinical.medical_history', 'ophthalmology.results.view', 'diagnostics.booking.view', 'diagnostics.history.view', 'reports.view', ...$selfService]],
+            'clinical.medical_history', 'clinical.attended.view', 'ophthalmology.results.view', 'diagnostics.booking.view', 'diagnostics.history.view', 'reports.view', ...$selfService]],
         'doctor' => ['Doctor', 'Ophthalmologists — consultations, surgery and diagnostic reporting.', 'green', true, false, [
             'dashboard.view', 'patients.view', 'patients.files.view', 'visits.view', 'visits.emergency', 'triage.view', 'optometry.view',
-            'clinical.medical_history', 'nursing.view', 'ophthalmology.*', 'theatre.*', 'diagnostics.*', 'pharmacy.orders.view', 'reports.view', 'reports.clinical', 'mtuha.view', ...$selfService]],
+            'clinical.medical_history', 'clinical.attended.view', 'nursing.view', 'ophthalmology.*', 'theatre.*', 'diagnostics.*', 'pharmacy.orders.view', 'reports.view', 'reports.clinical', 'mtuha.view', ...$selfService]],
         'pharmacist' => ['Pharmacist', 'Medication orders, dispensing and walk-in sales.', 'green', true, false, [
             'dashboard.view', 'patients.view', 'pharmacy.*', 'reports.view', ...$selfService]],
         'optical' => ['Optical Technician', 'Spectacle orders, supplier tracking and dispensing.', 'blue', true, false, [

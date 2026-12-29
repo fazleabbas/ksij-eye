@@ -10,6 +10,7 @@ use App\Core\Format;
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Validator;
+use App\Services\ClinicalInput;
 use App\Services\ClinicalOrders;
 use App\Services\ClinicalService;
 use App\Services\TheatreService;
@@ -29,22 +30,7 @@ final class TheatreController
         if (!Database::value('SELECT 1 FROM patients WHERE id = :id', ['id' => $patientId])) {
             throw HttpException::notFound('Patient not found.');
         }
-        $out = [];
-        foreach (['right', 'left'] as $eye) {
-            $row = Database::one(
-                "SELECT ob.*, a.completed_at, v.visit_no, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS recorded_by
-                   FROM optometry_biometry ob
-                   JOIN optometry_assessments a ON a.id = ob.assessment_id
-                   JOIN visits v ON v.id = a.visit_id
-                   LEFT JOIN users u ON u.id = a.completed_by
-                  WHERE a.patient_id = :p AND a.status = 'completed' AND ob.eye = :e
-                  ORDER BY a.completed_at DESC, a.id DESC LIMIT 1",
-                ['p' => $patientId, 'e' => $eye]
-            );
-            $out[$eye] = $row === null ? null : OptometryController::biometryRow($row) + [
-                'recorded_at' => Format::utc($row['completed_at']), 'recorded_by' => $row['recorded_by'], 'visit_no' => $row['visit_no'],
-            ];
-        }
+        $out = TheatreService::optometryBiometry($patientId);
         Audit::access($patientId, 'theatre', 'view', 'optometry_biometry', $patientId);
         return ['biometry' => $out];
     }
@@ -336,6 +322,14 @@ final class TheatreController
         return $data;
     }
 
+    private function bloodSugar(array $body): ?string
+    {
+        $in = new ClinicalInput($body);
+        $value = $in->bloodSugar('blood_sugar', 0, 60);
+        $in->throwIfInvalid();
+        return $value;
+    }
+
     private function preopInput(Request $request): array
     {
         $body = $request->all();
@@ -346,7 +340,6 @@ final class TheatreController
             ->int('iop_left', false, 0, 80)
             ->int('bp_systolic', false, 50, 300)
             ->int('bp_diastolic', false, 30, 200)
-            ->decimal('blood_sugar', false, 0, 60)
             ->string('findings', false, 4000)
             ->string('allergies', false, 1000)
             ->enum('anaesthesia_type', ['local', 'general'], false)
@@ -359,6 +352,7 @@ final class TheatreController
             ->validate();
         $checks = is_array($body['checks'] ?? null) ? $body['checks'] : [];
         return $v + [
+            'blood_sugar' => $this->bloodSugar($body),
             'fasting_since' => $this->dateTime($body['fasting_since'] ?? null, 'fasting_since'),
             'checks' => [
                 'identity' => !empty($checks['identity']),
@@ -420,7 +414,6 @@ final class TheatreController
             ->int('iop_left', false, 0, 80)
             ->int('bp_systolic', false, 50, 300)
             ->int('bp_diastolic', false, 30, 200)
-            ->decimal('blood_sugar', false, 0, 60)
             ->int('pain_score', false, 0, 10)
             ->enum('wound_status', ['clean', 'inflamed', 'leaking', 'other'], false)
             ->string('eye_exam', false, 4000)
@@ -442,6 +435,7 @@ final class TheatreController
         }
         return $v + [
             'visit_date' => $visitDate,
+            'blood_sugar' => $this->bloodSugar($body),
             'follow_up_date' => ($followUp === null || $followUp === '') ? null : (string) $followUp,
             'medicines' => $this->medicines($body['medicines'] ?? null),
         ];

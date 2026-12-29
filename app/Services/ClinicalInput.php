@@ -115,6 +115,20 @@ final class ClinicalInput
         return round(round($steps) * $step, 2);
     }
 
+    /** Blood sugar: a figure within range (mmol/L), or what the meter shows in letters ("HI", "LO"). */
+    public function bloodSugar(string $path, float $min, float $max): ?string
+    {
+        $value = $this->text($path, 20);
+        if ($value === null || !is_numeric($value)) {
+            return $value;
+        }
+        if ((float) $value < $min || (float) $value > $max) {
+            $this->error($path, 'Must be between ' . self::number($min) . ' and ' . self::number($max) . '.');
+            return null;
+        }
+        return $value;
+    }
+
     public function enum(string $path, array $allowed): ?string
     {
         $value = $this->raw($path);
