@@ -378,6 +378,7 @@ final class ClinicalService
             ],
             'is_mine' => $r['attending_user_id'] !== null && (int) $r['attending_user_id'] === $ctx->userId,
             'patient' => PatientService::clinicalBrief($r),
+            'surgery_follow_up' => SurgeryFollowUp::current((int) $r['patient_id']),
         ];
     }
 

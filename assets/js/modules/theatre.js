@@ -952,14 +952,20 @@ function thTemplateMeds() {
   TH.meds = (b.template.medicines || []).map(m => ({ ...m }));
 }
 
-/** First review date: the operation day plus the template's days (only if still ahead). */
-function thTemplateReviewDate(b) {
-  const days = b.template?.review_days;
+/**
+ * The review date offered on a new review: the template's first review day, then the follow-up
+ * period after surgery (14 days unless changed in Settings). Only a date still ahead is offered.
+ */
+function thDefaultReviewDate(b, firstReview) {
+  return (firstReview && thDateAfterSurgery(b, b.template?.review_days)) || thDateAfterSurgery(b, TH.options?.surgery_follow_up_days || null);
+}
+
+function thDateAfterSurgery(b, days) {
   if (days == null) return '';
   const base = b.operation?.ended_at || b.operation?.started_at;
   const day = base ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Dar_es_Salaam' }).format(new Date(base)) : uiToday();
   const due = new Date(new Date(day + 'T00:00:00Z').getTime() + days * 86400000).toISOString().slice(0, 10);
-  return due >= uiToday() ? due : '';
+  return due > uiToday() ? due : '';
 }
 
 // ─── Medicine editor (shared by the operation and post-op) ────────────────
@@ -1218,8 +1224,9 @@ function thRenderPostopPanel() {
         <textarea class="form-input" rows="2" id="th-pop-counsel-notes" data-field="counselling_notes" ${locked ? 'disabled' : ''}>${KSI.esc(value(editing?.counselling_notes))}</textarea></div>
       <div class="form-grid">
         <div class="form-group"><label class="form-label">Next review</label>
-          <input type="date" class="form-input" id="th-pop-followup" data-field="follow_up_date" value="${value(editing?.follow_up_date) || (firstReview ? thTemplateReviewDate(b) : '')}" ${locked ? 'disabled' : ''}>
-          <div class="muted-note">Reception sees this as a follow-up due.</div></div>
+          <input type="date" class="form-input" id="th-pop-followup" data-field="follow_up_date" value="${value(editing?.follow_up_date) || (editing ? '' : thDefaultReviewDate(b, firstReview))}" ${locked ? 'disabled' : ''}>
+          <div class="muted-note">Reception sees this as a follow-up due.${TH.options?.surgery_follow_up_days
+            ? ` Consultations are free for ${TH.options.surgery_follow_up_days} days after surgery.` : ''}</div></div>
         <div class="form-group"><label class="form-label">Note about the review</label>
           <input class="form-input" id="th-pop-followup-notes" data-field="follow_up_notes" maxlength="200" value="${KSI.esc(value(editing?.follow_up_notes))}" ${locked ? 'disabled' : ''}></div>
       </div>

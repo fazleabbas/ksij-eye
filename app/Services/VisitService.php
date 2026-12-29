@@ -54,6 +54,7 @@ final class VisitService
      * A returning patient is free within the configured window of the last visit they paid for,
      * whichever visit type Reception picks. It counts from any paid visit (consultation or
      * follow-up) and never from a free one, so free visits do not extend it.
+     * After surgery every visit inside the follow-up period is free too, counted from the operation.
      * Fast track is never free: the patient pays the full fast-track price.
      */
     public static function quote(int $patientId, string $visitType, string $subType, string $destination, ?int $investigationItemId, bool $fastTrack = false): array
@@ -69,8 +70,14 @@ final class VisitService
 
         $item = self::priceItem($visitType === 'follow_up' && $fastTrack ? self::FOLLOW_UP_FAST_TRACK_CODE : self::CONSULTATION_PRICE_CODES[$subType]);
 
+        $isFastTrack = $fastTrack || $subType === 'fast_track';
+        $surgery = $isFastTrack ? null : SurgeryFollowUp::current($patientId);
+        if ($surgery !== null) {
+            return self::quoteResult('consultation', $item, true,
+                'Free Consultation: within ' . SurgeryFollowUp::days() . " days of surgery {$surgery['booking_no']}");
+        }
         $days = Settings::int('visits.revisit_exemption_days', 14);
-        if (!$fastTrack && $subType !== 'fast_track' && $days > 0) {
+        if (!$isFastTrack && $days > 0) {
             $paid = Database::one(
                 "SELECT v.visit_no, v.visit_date
                    FROM bills b JOIN visits v ON v.id = b.visit_id

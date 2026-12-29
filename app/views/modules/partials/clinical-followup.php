@@ -5,13 +5,14 @@ defined('KSI_APP') || exit;
             <div class="followup-card" data-lock="correct">
               <div class="vitals-card-title">Follow-Up</div>
               <label class="followup-check-row">
-                <input type="checkbox" data-field="follow_up.required" style="width:15px;height:15px;accent-color:var(--teal)" onchange="clToggleFollowUp('<?= $clPrefix ?>')">
+                <input type="checkbox" data-field="follow_up.required" style="width:15px;height:15px;accent-color:var(--teal)" onchange="clToggleFollowUp('<?= $clPrefix ?>', true)">
                 <span style="font-size:13px;font-weight:600;color:var(--text-2)">Follow-up required — reception will book it</span>
               </label>
               <div class="followup-fields hidden" id="<?= $clPrefix ?>-fu-fields">
                 <div class="form-group" style="margin:0">
                   <label class="form-label">Due date <span class="required">*</span></label>
                   <input type="date" class="form-input" data-field="follow_up.due_date">
+                  <div class="muted-note" id="<?= $clPrefix ?>-fu-surgery"></div>
                 </div>
                 <div class="form-group" style="margin:0">
                   <label class="form-label">Priority</label>

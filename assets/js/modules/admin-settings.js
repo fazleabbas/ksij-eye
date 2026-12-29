@@ -12,6 +12,7 @@ const SETTING_META = {
   'security.lockout_minutes':         { label: 'Account lock duration', unit: 'minutes', group: 'Sessions & sign-in' },
   'security.password_min_length':     { label: 'Minimum password length', unit: 'characters', group: 'Passwords' },
   'visits.revisit_exemption_days':    { label: 'Free return-visit window', unit: 'days', group: 'Visits & billing' },
+  'visits.surgery_follow_up_days':    { label: 'Follow-up period after surgery (free consultation)', unit: 'days', group: 'Visits & billing' },
   'clinical.record_edit_hours':       { label: 'Author may correct a completed clinical record for', unit: 'hours', group: 'Clinical records' },
 };
 

@@ -519,9 +519,18 @@ function clRxValue(id) {
 }
 
 // ── Follow-up block ──
-function clToggleFollowUp(prefix) {
-  const on = document.querySelector(`#${prefix}-form [data-field="follow_up.required"]`).checked;
+/** `ticked`: the doctor has just ticked the box, so a patient still inside the period after surgery gets its last day as the date. */
+function clToggleFollowUp(prefix, ticked = false) {
+  const field = name => document.querySelector(`#${prefix}-form [data-field="follow_up.${name}"]`);
+  const on = field('required').checked;
   document.getElementById(`${prefix}-fu-fields`).classList.toggle('hidden', !on);
+  const surgery = CL_STAGES[prefix === 'oph' ? 'ophthalmology' : 'optometry']?.state.ws?.visit.surgery_follow_up;
+  document.getElementById(`${prefix}-fu-surgery`).textContent = surgery
+    ? `Operated ${uiDate(surgery.operated_on)}: consultations are free until ${uiDate(surgery.until)}.` : '';
+  if (ticked && on && surgery && surgery.until > uiToday()) {
+    if (!field('due_date').value) field('due_date').value = surgery.until;
+    if (!field('reason').value) field('reason').value = 'Post-Operative Review';
+  }
 }
 
 function clFollowUpData(followUp) {

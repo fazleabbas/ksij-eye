@@ -319,7 +319,7 @@ async function vsOpenNewVisit(patient = null, followUp = null) {
   if (VISIT_UI.followUp) {
     uiSetRadio('nv-visit-type', 'follow_up');
     vsOnTypeChange();
-    uiSetRadio('nv-sub-type', 'doctor_follow_up');
+    uiSetRadio('nv-sub-type', followUp.source === 'theatre_postop' || followUp.reason === 'Post-Operative Review' ? 'surgery_follow_up' : 'doctor_follow_up');
     note.textContent = `Booking the follow-up due ${uiDate(followUp.due_date)}${followUp.reason ? ` (${followUp.reason})` : ''} requested by ${followUp.created_by}.`;
     note.style.display = '';
   } else {
@@ -406,7 +406,7 @@ const vsQuote = uiDebounce(async () => {
     if (call !== VISIT_UI.quoteSeq) return;
     const emergency = document.getElementById('nv-emergency').checked;
     box.innerHTML = quote.exempt
-      ? `<div class="dcb-row"><span class="dcb-label">${KSI.esc(quote.description)}</span><span><s>${uiMoney(quote.gross_amount)}</s> <strong style="color:var(--green)">Free</strong></span></div>
+      ? `<div class="dcb-row"><span class="dcb-label">${KSI.esc(quote.description)}</span><span><s>${uiMoney(quote.gross_amount)}</s> <strong style="color:var(--green)">Free Consultation</strong></span></div>
          <div class="muted-note" style="margin-top:6px">${KSI.esc(quote.exemption_reason)}. The patient goes straight to the queue.</div>`
       : `<div class="dcb-row"><span class="dcb-label">${KSI.esc(quote.description)}</span><strong>${uiMoney(quote.net_amount)}</strong></div>
          <div class="muted-note" style="margin-top:6px">${emergency

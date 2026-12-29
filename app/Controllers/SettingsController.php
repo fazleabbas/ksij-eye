@@ -24,6 +24,7 @@ final class SettingsController
         'security.lockout_minutes'         => [1, 1440],
         'security.password_min_length'     => [8, 64],
         'visits.revisit_exemption_days'    => [0, 90],
+        'visits.surgery_follow_up_days'    => [0, 90],
         'clinical.record_edit_hours'       => [0, 72],
     ];
 

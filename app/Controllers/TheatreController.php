@@ -13,6 +13,7 @@ use App\Core\Validator;
 use App\Services\ClinicalInput;
 use App\Services\ClinicalOrders;
 use App\Services\ClinicalService;
+use App\Services\SurgeryFollowUp;
 use App\Services\TheatreService;
 
 /** Theatre: bookings, pre-op clearance, the operation, post-op care and history. */
@@ -71,6 +72,7 @@ final class TheatreController
             ), 'label'),
             'team_roles' => TheatreService::TEAM_ROLES,
             'edit_hours' => ClinicalService::editHours(),
+            'surgery_follow_up_days' => SurgeryFollowUp::days(),
         ];
     }
 
