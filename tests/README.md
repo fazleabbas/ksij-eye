@@ -79,6 +79,8 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `client-requests-invoices-browser.mjs` | The same on screen |
 | `client-requests-surgery-review.mjs` | 29 December requests, step 3: every review within 14 days of a completed operation is a Free Consultation (day 14 in, day 15 out, hospital date); fast track and tests still charged; the period in Settings |
 | `client-requests-surgery-review-browser.mjs` | The same on screen: the review date offered in Post-Op and in the doctor's Follow-Up box, Reception, Settings |
+| `cataract-form.mjs` | 29 December requests, step 4: the MOH Cataract Form, filled in from the records, one per operated eye, encrypted, open after discharge, who may read and write, the hospital ID setting |
+| `cataract-form-browser.mjs` | The same on screen: opened from Pre-Op, Post-Op and its list, saved, printed filled in and blank |
 | `backup.mjs` | Automatic backups: encrypted, copied to each place, opened only with the recovery password, restored into an empty database and compared; missing drive, failed dump, damaged file, retention |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 

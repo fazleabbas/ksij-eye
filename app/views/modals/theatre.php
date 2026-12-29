@@ -255,7 +255,34 @@
     <div class="modal-body" id="th-case-body"></div>
     <div class="modal-footer">
       <button class="btn btn-secondary" type="button" onclick="closeModal('modal-theatre-case')">Close</button>
+      <span id="th-case-cataract"></span>
       <button class="btn btn-primary" type="button" onclick="thPrintCase()">Print</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MOH CATARACT FORM ═══════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-cataract-form" data-keep-open>
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="moh-title">MOH Cataract Form</div>
+        <div class="modal-subtitle" id="moh-subtitle"></div>
+      </div>
+      <button class="modal-close" type="button" onclick="cfClose()" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="tab-bar" id="moh-eyes" style="margin:0 0 10px"></div>
+      <div class="muted-note" id="moh-note" style="margin-bottom:10px"></div>
+      <div style="overflow-x:auto;flex-shrink:0">
+        <form class="cf-paper" id="moh-form" novalidate autocomplete="off" onsubmit="event.preventDefault()"
+              oninput="cfChanged(event.target)" onmousedown="cfRadioDown(event)" onclick="cfRadioClick(event)"></form>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" onclick="cfClose()">Close</button>
+      <button class="btn btn-secondary" type="button" onclick="cfPrint()">Print</button>
+      <button class="btn btn-primary" type="button" id="moh-save" onclick="cfSave()">Save Form</button>
     </div>
   </div>
 </div>

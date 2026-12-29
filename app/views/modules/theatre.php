@@ -270,3 +270,44 @@
         </div>
       </div>
     </div>
+
+    <!-- ══ MODULE: MOH CATARACT FORMS ═══════════════════════════════════════ -->
+    <div id="module-theatre-cataract" class="hidden th-page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">MOH Cataract Form</div>
+          <div class="page-breadcrumb">
+            <span>Theatre</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="crumb-active">MOH Cataract Form</span>
+          </div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" type="button" onclick="cfPrintBlank()">Print blank form</button>
+        </div>
+      </div>
+      <div class="section-padding" style="padding-top:0">
+        <div class="card">
+          <div class="filters-bar">
+            <div class="search-wrap">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" class="search-input" id="moh-search" placeholder="Name, phone or file number…" oninput="cfFilterChanged()" maxlength="80">
+            </div>
+            <select class="filter-select" id="moh-state" onchange="cfFilterChanged()" title="Form">
+              <option value="">All cataract cases</option>
+              <option value="missing">Form not started</option>
+              <option value="saved">Form saved</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Case</th><th>Patient</th><th>Surgery</th><th>Operated</th><th>Status</th><th>Form</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="moh-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span class="table-count" id="moh-count"></span><div class="pagination" id="moh-pagination"></div></div>
+        </div>
+      </div>
+    </div>

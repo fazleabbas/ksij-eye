@@ -93,6 +93,7 @@
         <div class="nav-child" id="nav-theatre-intraop"  onclick="showModule('theatre-intraop')">Intra-Op</div>
         <div class="nav-child" id="nav-theatre-postop"   onclick="showModule('theatre-postop')">Post-Op</div>
         <div class="nav-child" id="nav-theatre-history"  onclick="showModule('theatre-history')">Theatre History</div>
+        <div class="nav-child" id="nav-theatre-cataract" onclick="showModule('theatre-cataract')">MOH Cataract Form</div>
       </div>
     </div>
 

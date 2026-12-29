@@ -27,11 +27,13 @@ final class SettingsController
         'visits.surgery_follow_up_days'    => [0, 90],
         'clinical.record_edit_hours'       => [0, 72],
     ];
+    /** Text settings: key => longest value. */
+    private const TEXTS = ['clinic.moh_hospital_id' => 40];
 
     public function index(): array
     {
         // Settings with their own screens and rules (patient numbering) are not listed here.
-        [$in, $params] = Database::in('k', array_keys(self::RULES));
+        [$in, $params] = Database::in('k', array_keys(self::RULES + self::TEXTS));
         $rows = Database::all(
             "SELECT s.setting_key, s.setting_value, s.value_type, s.description, s.updated_at,
                     TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS updated_by_name
@@ -135,6 +137,10 @@ final class SettingsController
         }
         $validator = Validator::make($input);
         foreach (array_keys($input) as $key) {
+            if (isset(self::TEXTS[$key])) {
+                $validator->string($key, true, self::TEXTS[$key]);
+                continue;
+            }
             if (!isset(self::RULES[$key])) {
                 throw HttpException::validation([(string) $key => 'Unknown setting.']);
             }
@@ -160,7 +166,7 @@ final class SettingsController
                 'UPDATE settings SET setting_value = :v, updated_at = UTC_TIMESTAMP(3), updated_by = :by WHERE setting_key = :k',
                 ['v' => (string) $value, 'by' => $ctx->userId, 'k' => $key]
             );
-            $changes[$key] = ['from' => $old === null ? null : (int) $old, 'to' => $value];
+            $changes[$key] = ['from' => is_numeric($old) ? (int) $old : $old, 'to' => $value];
         }
         Settings::flush();
         if ($changes) {

@@ -88,6 +88,7 @@ return [
     'theatre_bookings'            => ['SELECT', 'INSERT', 'UPDATE'],
     'theatre_booking_procedures'  => ['SELECT', 'INSERT', 'DELETE'],
     'theatre_cataract_biometry'   => ['SELECT', 'INSERT', 'UPDATE'],
+    'theatre_cataract_forms'      => ['SELECT', 'INSERT', 'UPDATE'],
     'theatre_preop_assessments'   => ['SELECT', 'INSERT', 'UPDATE'],
     'theatre_operations'          => ['SELECT', 'INSERT', 'UPDATE'],
     'theatre_operation_team'      => ['SELECT', 'INSERT', 'DELETE'],

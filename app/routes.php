@@ -6,6 +6,7 @@ use App\Controllers\AuditController;
 use App\Controllers\AuthController;
 use App\Controllers\BillController;
 use App\Controllers\CatalogueController;
+use App\Controllers\CataractFormController;
 use App\Controllers\DashboardController;
 use App\Controllers\ClinicalController;
 use App\Controllers\DiagnosticController;
@@ -257,6 +258,10 @@ return static function (Router $r): void {
     $r->add('PUT',  '/theatre/bookings/{id}/postop',      [TheatreController::class, 'savePostopVisit'],     'theatre.postop.record');
     $r->add('POST', '/theatre/bookings/{id}/discharge',   [TheatreController::class, 'discharge'],           'theatre.postop.record');
     $r->add('POST', '/theatre/bookings/{id}/addenda',     [TheatreController::class, 'addAddendum'],         'theatre.postop.record');
+    $r->add('GET',  '/theatre/cataract-forms',            [CataractFormController::class, 'index'],          'theatre.booking.view');
+    $r->add('GET',  '/theatre/bookings/{id}/cataract-form', [CataractFormController::class, 'show'],         'theatre.booking.view');
+    $r->add('PUT',  '/theatre/bookings/{id}/cataract-form', [CataractFormController::class, 'save'],         'theatre.booking.view');
+    $r->add('POST', '/theatre/bookings/{id}/cataract-form/print', [CataractFormController::class, 'printed'], 'theatre.booking.view');
     $r->add('GET',  '/theatre/patients/{id}',             [TheatreController::class, 'patientCases'],        'theatre.history.view');
 
     // Stores — stock, requisitions, suppliers, quotations, purchase orders, goods in

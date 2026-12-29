@@ -157,6 +157,7 @@ function thRenderBookings() {
     <td>
       <div class="row-actions">
         <button class="action-btn action-view" onclick="thOpenCase(${b.id})">View</button>
+        ${cfButton(b, true)}
         ${['booked', 'cleared'].includes(b.status) && KSI.can('theatre.booking.manage')
           ? `<button class="action-btn action-edit" onclick="thOpenBooking(${b.id})">Edit</button>` : ''}
         ${!b.bill && b.status === 'cleared' && KSI.can('theatre.booking.manage')
@@ -626,7 +627,7 @@ function thRenderPreopPanel() {
         <div class="cl-head-title">Pre-op assessment</div>
         <div class="muted-note">${KSI.esc(b.booking_no)} · ${KSI.esc(b.surgery?.name || 'Procedure')} · ${KSI.esc(thEye(b.eye))}</div>
       </div>
-      ${uiBadge('theatreStatus', b.status)}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${cfButton(b)}${uiBadge('theatreStatus', b.status)}</div>
     </div>
     ${uiPatientCard(b.patient)}
     ${b.status === 'booked' ? '<div class="muted-note" style="margin:8px 0">Clearing the patient sends the bill to the cashier. The patient moves to In Theatre once it is paid.</div>'
@@ -818,7 +819,7 @@ function thRenderOperationPanel() {
         <div class="cl-head-title">Operation record</div>
         <div class="muted-note">${KSI.esc(b.booking_no)} · ${KSI.esc(b.surgery?.name || 'Procedure')} · ${KSI.esc(thEye(b.eye))}</div>
       </div>
-      ${uiBadge('theatreStatus', b.status)}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${cfButton(b)}${uiBadge('theatreStatus', b.status)}</div>
     </div>
     ${uiPatientCard(b.patient)}
     ${thBiometryFacts(b.biometry)}
@@ -1106,7 +1107,7 @@ function thRenderPostopList() {
       <td><span class="badge badge-normal">${b.postop_visit_count}</span></td>
       <td>${b.last_review_date ? KSI.fmtDate(b.last_review_date) : '<span class="muted-note">None yet</span>'}</td>
       <td>${b.status === 'discharged' ? `<span class="muted-note">Discharged ${KSI.fmtDate(b.discharged_at)}</span>` : due ? `<span${overdue ? ' style="color:var(--red);font-weight:600"' : ''}>${KSI.fmtDate(due)}${overdue ? ' · overdue' : ''}</span>` : '<span class="muted-note">—</span>'}</td>
-      <td><div class="row-actions"><button class="action-btn action-view" onclick="event.stopPropagation(); thSelectPostop(${b.id})">Open</button></div></td>
+      <td><div class="row-actions"><button class="action-btn action-view" onclick="event.stopPropagation(); thSelectPostop(${b.id})">Open</button>${cfButton(b, true)}</div></td>
     </tr>`;
   }).join('');
 }
@@ -1181,7 +1182,7 @@ function thRenderPostopPanel() {
         <div class="cl-head-title">Post-op care</div>
         <div class="muted-note">${KSI.esc(b.booking_no)} · ${KSI.esc(b.surgery?.name || 'Procedure')} · operated ${KSI.fmtDateTime(b.operation?.ended_at || b.started_at)} · surgeon ${KSI.esc(thSurgeon(b).name)}</div>
       </div>
-      ${uiBadge('theatreStatus', b.status)}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${cfButton(b)}${uiBadge('theatreStatus', b.status)}</div>
     </div>
     ${uiPatientCard(b.patient)}
 
@@ -1392,7 +1393,7 @@ function thRenderHistory() {
     <td>${b.started_at ? KSI.fmtDateTime(b.started_at) : KSI.fmtDate(b.scheduled_for)}</td>
     <td>${b.discharged_at ? KSI.fmtDateTime(b.discharged_at) : '—'}</td>
     <td>${uiBadge('theatreStatus', b.status)}</td>
-    <td><div class="row-actions"><button class="action-btn action-view" onclick="thOpenCase(${b.id})">View record</button></div></td>
+    <td><div class="row-actions"><button class="action-btn action-view" onclick="thOpenCase(${b.id})">View record</button>${cfButton(b, true)}</div></td>
   </tr>`).join('');
 }
 
@@ -1403,6 +1404,7 @@ async function thOpenCase(id) {
   document.getElementById('th-case-subtitle').textContent = `${booking.patient.full_name} · ${booking.patient.reg_no}`;
   const o = booking.operation;
   const p = booking.preop;
+  document.getElementById('th-case-cataract').innerHTML = cfButton(booking);
   document.getElementById('th-case-body').innerHTML = `
     ${uiPatientCard(booking.patient)}
     <div class="diag-report-facts">

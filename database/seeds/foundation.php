@@ -279,10 +279,11 @@ return static function (PDO $pdo): void {
         ['security.lockout_minutes', '15', 'Minutes an account stays locked after too many failed sign-ins'],
         ['security.password_min_length', '10', 'Minimum password length'],
         ['visits.revisit_exemption_days', '14', 'Days within which a return consultation is fee-exempt'],
+        ['clinic.moh_hospital_id', 'KSICEC-12027', 'Hospital / camp ID printed on the Ministry of Health Cataract Form'],
         ['visits.surgery_follow_up_days', '14', 'Follow-up period after surgery: default review date, and visits inside it are free consultations'],
         ['clinical.record_edit_hours', '24', 'Hours after completing a clinical record during which its author may still correct it'],
     ] as [$key, $value, $description]) {
-        $stmt->execute(['k' => $key, 'v' => $value, 't' => 'int', 'd' => $description]);
+        $stmt->execute(['k' => $key, 'v' => $value, 't' => ctype_digit($value) ? 'int' : 'string', 'd' => $description]);
     }
 
     // ── Price list (unconfirmed until finance signs off) ──────────────────

@@ -106,11 +106,12 @@ for (const [role, has] of [['doctor', '1'], ['optometrist', '1'], ['clinical', '
 }
 
 // ─── Discount History ─────────────────────────────────────────────────────
+const sponsorId = (await post('catalogues/lists', { list_code: 'discount_sponsor', label: `Quick Sponsor ${Date.now()}` })).id;
 for (const type of ['Invoice Discount', 'Welfare']) {
   const patient = await newPatient(type.split(' ')[0]);
   const visit = (await post('visits', { patient_id: patient.id, visit_type: 'consultation', sub_type: 'normal', destination: 'doctor_room', room: 'Room 1' })).visit;
   const [bill, version] = sql(`SELECT id, row_version FROM bills WHERE visit_id = ${visit.id}`).split('\t');
-  await post(`bills/${bill}/discount-request`, { amount: 1000, discount_type: type, sponsor: 'Quick Sponsor', remarks: 'Quick test request', row_version: Number(version) });
+  await post(`bills/${bill}/discount-request`, { amount: 1000, discount_type: type, sponsor_id: sponsorId, remarks: 'Quick test request', row_version: Number(version) });
   const [id, v] = sql(`SELECT id, row_version FROM approval_requests WHERE bill_id = ${bill} ORDER BY id DESC LIMIT 1`).split('\t');
   sql(`UPDATE approval_requests SET status = 'approved', approved_amount = 1000, decided_at = UTC_TIMESTAMP(3), decided_by = ${admin.id}, requested_by = requested_by WHERE id = ${id} AND row_version = ${v}`);
 }

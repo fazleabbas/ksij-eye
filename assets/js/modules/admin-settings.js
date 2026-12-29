@@ -13,6 +13,7 @@ const SETTING_META = {
   'security.password_min_length':     { label: 'Minimum password length', unit: 'characters', group: 'Passwords' },
   'visits.revisit_exemption_days':    { label: 'Free return-visit window', unit: 'days', group: 'Visits & billing' },
   'visits.surgery_follow_up_days':    { label: 'Follow-up period after surgery (free consultation)', unit: 'days', group: 'Visits & billing' },
+  'clinic.moh_hospital_id':          { label: 'Hospital ID on the MOH Cataract Form', unit: '', group: 'Clinical records' },
   'clinical.record_edit_hours':       { label: 'Author may correct a completed clinical record for', unit: 'hours', group: 'Clinical records' },
 };
 
@@ -214,8 +215,8 @@ async function loadSystemSettings() {
           <div class="settings-desc">${KSI.esc(setting.description || '')}${setting.updated_by ? ` · Changed by ${KSI.esc(setting.updated_by)}, ${KSI.fmtDate(setting.updated_at)}` : ''}</div>
         </div>
         <div class="form-group" style="flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap">
-          <input class="form-input" type="number" style="width:96px" data-field="${KSI.esc(setting.key)}" value="${KSI.esc(setting.value)}"
-                 min="${KSI.esc(setting.min ?? '')}" max="${KSI.esc(setting.max ?? '')}"${canEdit ? '' : ' disabled'}>
+          <input class="form-input" ${setting.type === 'int' ? `type="number" style="width:96px" min="${KSI.esc(setting.min ?? '')}" max="${KSI.esc(setting.max ?? '')}"` : 'type="text" style="width:180px" maxlength="40"'}
+                 data-field="${KSI.esc(setting.key)}" value="${KSI.esc(setting.value)}"${canEdit ? '' : ' disabled'}>
           <span class="muted-note">${KSI.esc(setting.meta.unit)}</span>
         </div>
       </div>`).join('')}`).join('');

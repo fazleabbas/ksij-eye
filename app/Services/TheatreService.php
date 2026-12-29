@@ -23,9 +23,12 @@ use App\Core\Sequence;
 final class TheatreService
 {
     public const OPEN_STATUSES = ['booked', 'cleared', 'in_theatre', 'post_op', 'cancellation_requested'];
+    /** Cases that carry the Ministry's Cataract Form (b = booking, si = its surgery item). */
+    public const IS_CATARACT = "(COALESCE(si.name, '') REGEXP '" . CataractFormService::CATARACT_NAMES . "' OR EXISTS (SELECT 1 FROM theatre_booking_procedures cp
+                JOIN price_items ci ON ci.id = cp.price_item_id WHERE cp.booking_id = b.id AND ci.name REGEXP '" . CataractFormService::CATARACT_NAMES . "'))";
     public const TEAM_ROLES = ['surgeon', 'assistant', 'anaesthetist', 'scrub_nurse', 'anaesthesia_nurse', 'runner'];
 
-    private const BOOKING_SELECT = "SELECT b.id, b.booking_no, b.status, b.eye, b.scheduled_for, b.day_no, b.timing, b.total_amount,
+    private const BOOKING_SELECT = "SELECT " . self::IS_CATARACT . " AS is_cataract, b.id, b.booking_no, b.status, b.eye, b.scheduled_for, b.day_no, b.timing, b.total_amount,
                 b.patient_id, b.visit_id, b.recommendation_id, b.surgery_item_id, b.surgeon_user_id, b.theatre_room_id,
                 b.bill_id, b.bill_deferred, b.defer_reason_enc, b.cancelled_at, b.discharged_at, b.discharge_remarks_enc,
                 b.created_at, b.row_version,
@@ -169,6 +172,7 @@ final class TheatreService
             'booking_no' => $r['booking_no'],
             'status' => $r['status'],
             'eye' => $r['eye'],
+            'is_cataract' => (bool) $r['is_cataract'],
             'surgery' => $r['surgery_item_id'] === null ? null : [
                 'id' => (int) $r['surgery_item_id'], 'name' => $r['surgery_name'], 'unit_price' => (float) $r['surgery_price'],
             ],
@@ -314,7 +318,7 @@ final class TheatreService
      * the patient at Pre-Op saves them on the case. Anything Theatre typed itself is kept. With
      * both eyes on one booking there is no telling which to take, so Theatre enters those.
      */
-    private static function biometryFor(array $booking): ?array
+    public static function biometryFor(array $booking): ?array
     {
         $own = self::biometry((int) $booking['id']);
         if (($own['axial_length'] ?? null) !== null || ($own['steep_k'] ?? null) !== null

@@ -177,7 +177,7 @@ final class TheatreController
         $booking = TheatreService::find((int) $params['id']);
         Audit::log('theatre', $clear ? 'theatre.preop_cleared' : 'theatre.preop_saved',
             ($clear ? 'Cleared for theatre: ' : 'Recorded the pre-op assessment for ') . $booking['booking_no']
-                . ($clear && $booking['bill'] !== null ? " — bill {$booking['bill']['bill_no']} with the cashier" : ''),
+                . ($clear && $booking['bill_no'] !== null ? " — bill {$booking['bill_no']} with the cashier" : ''),
             'theatre_booking', $booking['booking_no']);
         return ['preop' => $preop, 'booking' => TheatreService::show((int) $params['id'], $ctx)];
     }

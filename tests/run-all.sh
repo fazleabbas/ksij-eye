@@ -92,6 +92,8 @@ run "client requests invoices" node client-requests-invoices.mjs
 run "client requests invoices browser" node client-requests-invoices-browser.mjs
 run "client requests surgery review" node client-requests-surgery-review.mjs
 run "client requests surgery review browser" node client-requests-surgery-review-browser.mjs
+run "cataract form"            node cataract-form.mjs
+run "cataract form browser"    node cataract-form-browser.mjs
 run "backups"                 node backup.mjs
 run "all screens"         node smoke-modules.mjs
 

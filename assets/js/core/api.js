@@ -35,6 +35,7 @@ const KSI = (() => {
     'theatre-intraop': ['theatre.intraop.view'],
     'theatre-postop': ['theatre.postop.view'],
     'theatre-history': ['theatre.history.view'],
+    'theatre-cataract': ['theatre.booking.view'],
     'diag-booking': ['diagnostics.booking.view'],
     'diag-report': ['diagnostics.report.view'],
     'diag-history': ['diagnostics.history.view'],

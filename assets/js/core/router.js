@@ -8,7 +8,7 @@ function showModule(mod, name='') {
   ['module-dashboard','module-manage-visit','module-manage-patient','module-cashier-payments','module-cashier-refunds',
    'module-cashier-history','module-sponsor-invoices','module-approvals-pending','module-approvals-history','module-triage',
    'module-optometry','module-ophthalmology','module-nursing','module-patient-history',
-   'module-theatre-booking','module-theatre-preop','module-theatre-intraop','module-theatre-postop','module-theatre-history',
+   'module-theatre-booking','module-theatre-preop','module-theatre-intraop','module-theatre-postop','module-theatre-history','module-theatre-cataract',
    'module-diag-booking','module-diag-report','module-diag-history',
    'module-opt-incoming','module-opt-create','module-opt-active','module-opt-dispensing','module-opt-completed','module-opt-external','module-opt-frames',
    'module-pharm-orders','module-pharm-dispense','module-pharm-partial','module-pharm-balance','module-pharm-refills','module-pharm-history','module-pharm-inventory',
@@ -118,6 +118,11 @@ function showModule(mod, name='') {
     thOpenPostop();
     document.getElementById('nav-theatre-postop')?.classList.add('active');
     expandParentGroup('nav-theatre-postop');
+  } else if(mod==='theatre-cataract'){
+    document.getElementById('module-theatre-cataract').classList.remove('hidden');
+    cfLoadList();
+    document.getElementById('nav-theatre-cataract')?.classList.add('active');
+    expandParentGroup('nav-theatre-cataract');
   } else if(mod==='theatre-history'){
     document.getElementById('module-theatre-history').classList.remove('hidden');
     thOpenHistory();

@@ -76,6 +76,7 @@ $view = static fn (string $name): string => dirname(__DIR__) . '/' . $name . '.p
 <script src="assets/js/modules/optical.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/pharmacy.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/theatre.js?v=<?= $v ?>"></script>
+<script src="assets/js/modules/cataract-form.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/reports.js?v=<?= $v ?>"></script>
 <script src="assets/js/modules/diagnostics.js?v=<?= $v ?>"></script>
 <script src="assets/js/core/router.js?v=<?= $v ?>"></script>
