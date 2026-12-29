@@ -150,7 +150,7 @@ final class ClinicalInput
             return null;
         }
         $typed = is_string($value) ? trim((string) preg_replace('/\s+/u', ' ', $value)) : '';
-        foreach (ClinicalService::VA_VALUES as $known) {
+        foreach (ClinicalService::VA_VALUES_OPTOMETRY as $known) {
             if (mb_strtolower($known) === mb_strtolower($typed)) {
                 return $known;
             }

@@ -6,7 +6,7 @@
     <div class="modal-header">
       <div>
         <div class="modal-title" id="opt-rx-title">Prescription</div>
-        <div class="modal-subtitle">Recorded by optometry. The optical room cannot change it.</div>
+        <div class="modal-subtitle" id="opt-rx-subtitle">Recorded by optometry. The optical room cannot change it.</div>
       </div>
       <button class="modal-close" type="button" onclick="closeModal('modal-opt-rx')" aria-label="Close">&times;</button>
     </div>

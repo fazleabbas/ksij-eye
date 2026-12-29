@@ -95,7 +95,7 @@ function clSelectOptions(values, placeholder = '—') {
 
 /** Fills select[data-options] lists (visual acuity, emergency and follow-up reasons). */
 function clPrepareSelects(root, opts) {
-  const lists = { va: opts.va_values, emergency_reason: opts.emergency_reasons, follow_up_reason: opts.follow_up_reasons, rx_labels: opts.rx_labels };
+  const lists = { va: opts.va_values, va_optometry: opts.va_values_optometry, emergency_reason: opts.emergency_reasons, follow_up_reason: opts.follow_up_reasons, rx_labels: opts.rx_labels };
   root.querySelectorAll('select[data-options]').forEach(select => {
     const list = lists[select.dataset.options];
     if (list) select.innerHTML = clSelectOptions(list, select.dataset.placeholder || '—');
@@ -1365,7 +1365,7 @@ class ClinicalStage {
         ws.record = saved.record;   // if sending fails, the next try saves over this draft
         this.state.dirty = false;
         await KSI.post(`${this.stage}/visits/${ws.visit.id}/biometry`, {});
-        showToast('Sent to Optometry for Biometry', `${KSI.esc(ws.visit.patient.full_name)} · Visit ${KSI.esc(ws.visit.visit_no)}`, 'success');
+        showToast('Sent to Optometry for Biometry', `${ws.visit.patient.full_name} · Visit ${ws.visit.visit_no}`, 'success');
         this.clear();
       } catch (error) {
         KSI.reportError(error, form, 'Not sent');

@@ -17,6 +17,7 @@ setInterval(updateClock, 1000);
 updateClock();
 
 // ─── TOAST ───────────────────────────────────────────────────────────────
+/** Plain text only: names and reasons typed by people are shown as they were typed. */
 function showToast(title, msg='', type='success') {
   const icons = {
     success:`<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`,
@@ -25,7 +26,7 @@ function showToast(title, msg='', type='success') {
   };
   const t = document.createElement('div');
   t.className = `toast toast-${type}`;
-  t.innerHTML = `<div class="toast-icon">${icons[type]}</div><div class="toast-text"><div class="toast-title">${title}</div>${msg?`<div class="toast-msg">${msg}</div>`:''}</div>`;
+  t.innerHTML = `<div class="toast-icon">${icons[type]}</div><div class="toast-text"><div class="toast-title">${KSI.esc(title)}</div>${msg?`<div class="toast-msg">${KSI.esc(msg)}</div>`:''}</div>`;
   document.getElementById('toast-container').appendChild(t);
   setTimeout(()=>{ t.style.animation='fadeOut .3s ease forwards'; setTimeout(()=>t.remove(),300); }, 3800);
 }

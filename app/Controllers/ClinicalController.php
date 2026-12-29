@@ -41,6 +41,7 @@ final class ClinicalController
         return [
             'today' => Format::localToday(),
             'va_values' => ClinicalService::VA_VALUES,
+            'va_values_optometry' => ClinicalService::VA_VALUES_OPTOMETRY,
             'emergency_reasons' => ClinicalCatalog::lookupValues('emergency_reason'),
             'follow_up_reasons' => ClinicalCatalog::lookupValues('follow_up_reason'),
             'frequencies' => ClinicalCatalog::lookupValues('drug_frequency'),

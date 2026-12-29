@@ -903,6 +903,16 @@ final class PharmacyService
         );
     }
 
+    /** Corrects the details of someone who is not a registered patient. */
+    public static function updateWalkin(int $id, array $customer): void
+    {
+        Database::execute(
+            'UPDATE pharmacy_walkins SET name_enc = :name, phone_enc = :phone, gender = :gender, age_years = :age WHERE id = :id',
+            ['name' => Crypto::encrypt($customer['name'], 'pharmacy_walkins.name'), 'phone' => Crypto::encrypt($customer['phone'], 'pharmacy_walkins.phone'),
+             'gender' => $customer['gender'], 'age' => $customer['age'], 'id' => $id]
+        );
+    }
+
     /**
      * Someone buying over the counter. The price may be set at the counter; the
      * catalogue price is stored beside it so any difference can be seen later.

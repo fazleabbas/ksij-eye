@@ -98,7 +98,7 @@ final class OptometryController extends ClinicalStageController
     }
 
     /** One refraction: sphere, cylinder, axis, corrected VA and add per eye, with PD and NPC. */
-    private static function refractionRow(ClinicalInput $in, string $p): array
+    public static function refractionRow(ClinicalInput $in, string $p): array
     {
         $row = [];
         foreach (['right', 'left'] as $eye) {

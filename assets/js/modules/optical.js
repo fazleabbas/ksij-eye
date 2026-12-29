@@ -18,6 +18,9 @@ const OPT = {
   rx: null,          // prescription open in the Rx modal
   frames: [],        // the Frames screen
   editingFrame: null,
+  extRx: null,       // saved prescription open on the External Customer screen
+  extSaved: '',      // its values when last saved, to know whether something changed
+  extPage: 1,
   stockFrame: null,  // frame open in the stock modal
 };
 
@@ -135,8 +138,15 @@ function optRenderIncoming() {
 
 async function optViewRx(assessmentId) {
   const { prescription } = await KSI.get(`optical/prescriptions/${assessmentId}`);
+  optShowRx(prescription);
+}
+
+function optShowRx(prescription) {
   OPT.rx = prescription;
   document.getElementById('opt-rx-title').textContent = `Prescription — ${prescription.patient.full_name}`;
+  document.getElementById('opt-rx-subtitle').textContent = prescription.external_rx_id
+    ? `${prescription.rx_no}, recorded by ${prescription.recorded_by}`
+    : 'Recorded by optometry. The optical room cannot change it.';
   document.getElementById('opt-rx-body').innerHTML = optRxHtml(prescription);
   openModal('modal-opt-rx');
 }
@@ -171,13 +181,18 @@ function optRxHtml(rx) {
   const sets = optRxSets(rx);
   return `
     ${uiPatientCard(rx.patient)}
-    <div class="diag-report-facts">
+    ${rx.external_rx_id ? `<div class="diag-report-facts">
+      <div><span class="pcd-label">Number</span><span class="pcd-value">${KSI.esc(rx.rx_no)}</span></div>
+      <div><span class="pcd-label">Prescribed by</span><span class="pcd-value">${KSI.esc(rx.prescribed_by || rx.recorded_by)}</span></div>
+      <div><span class="pcd-label">Prescribed</span><span class="pcd-value">${uiDate(rx.prescribed_on)}</span></div>
+      ${rx.remarks ? `<div><span class="pcd-label">Remarks</span><span class="pcd-value" style="white-space:pre-wrap">${KSI.esc(rx.remarks)}</span></div>` : ''}
+    </div>` : `<div class="diag-report-facts">
       <div><span class="pcd-label">Visit</span><span class="pcd-value">${KSI.esc(rx.visit_no || '—')}</span></div>
       <div><span class="pcd-label">Optometrist</span><span class="pcd-value">${KSI.esc(rx.optometrist || '—')}</span></div>
       <div><span class="pcd-label">Prescribed</span><span class="pcd-value">${KSI.fmtDateTime(rx.prescription_date)}</span></div>
       <div><span class="pcd-label">VA right / left</span><span class="pcd-value">${cell(rx.va?.right)} / ${cell(rx.va?.left)}</span></div>
       <div><span class="pcd-label">IOP right / left</span><span class="pcd-value">${cell(rx.iop?.right)} / ${cell(rx.iop?.left)}</span></div>
-    </div>
+    </div>`}
     ${sets.map((set, i) => {
       const r = set.refraction || {};
       return `<div class="form-label" style="margin-top:14px">${KSI.esc(optSetTitle(set, i, sets.length))}</div>
@@ -199,6 +214,10 @@ function optRxHtml(rx) {
 function optPrintRx() {
   const rx = OPT.rx;
   if (!rx) return;
+  if (rx.external_rx_id) {
+    optPrintExternalRx(rx.external_rx_id);
+    return;
+  }
   const sets = optRxSets(rx);
   if (sets.length < 2) {
     optPrintRxSets(sets.map(x => x.set_no));
@@ -219,11 +238,23 @@ function optConfirmPrintChoice() {
   optPrintRxSets(chosen);
 }
 
+const optPrintCell = v => (v === null || v === undefined || v === '' ? '—' : KSI.esc(String(v)));
+
+/** The powers of both eyes, as every printed prescription shows them. */
+function optPrintPowers(r) {
+  const power = v => KSI.esc(clPower(v));
+  const row = (label, eye) => `<tr><td>${label}</td><td class="lens-power">${power(r[`sph_${eye}`])}</td><td class="lens-power">${power(r[`cyl_${eye}`])}</td>
+    <td>${optPrintCell(r[`axis_${eye}`])}</td><td>${optPrintCell(r[`cva_${eye}`])}</td><td class="lens-power">${power(r[`add_${eye}`])}</td></tr>`;
+  return `<table>
+        <thead><tr><th>Eye</th><th>SPH</th><th>CYL</th><th>AXIS</th><th>CVA</th><th>ADD</th></tr></thead>
+        <tbody>${row('Right (OD)', 'right')}${row('Left (OS)', 'left')}</tbody>
+      </table>`;
+}
+
 function optPrintRxSets(setNos) {
   const rx = OPT.rx;
   const all = optRxSets(rx);
-  const cell = v => (v === null || v === undefined || v === '' ? '—' : String(v));
-  const power = v => KSI.esc(clPower(v));
+  const cell = optPrintCell;
   optPrintWindow(`Prescription — ${rx.patient.reg_no}`, `
     <h1>Optometry Prescription</h1>
     <table class="facts">
@@ -234,22 +265,18 @@ function optPrintRxSets(setNos) {
     ${all.map((set, i) => ({ set, i })).filter(({ set }) => setNos.includes(set.set_no)).map(({ set, i }) => {
       const r = set.refraction || {};
       return `<h2>${KSI.esc(all.length > 1 ? optSetTitle(set, i, all.length) : 'Refraction')}</h2>
-      <table>
-        <thead><tr><th>Eye</th><th>SPH</th><th>CYL</th><th>AXIS</th><th>CVA</th><th>ADD</th></tr></thead>
-        <tbody>
-          <tr><td>Right (OD)</td><td class="lens-power">${power(r.sph_right)}</td><td class="lens-power">${power(r.cyl_right)}</td><td>${cell(r.axis_right)}</td><td>${cell(r.cva_right)}</td><td class="lens-power">${power(r.add_right)}</td></tr>
-          <tr><td>Left (OS)</td><td class="lens-power">${power(r.sph_left)}</td><td class="lens-power">${power(r.cyl_left)}</td><td>${cell(r.axis_left)}</td><td>${cell(r.cva_left)}</td><td class="lens-power">${power(r.add_left)}</td></tr>
-        </tbody>
-      </table>
+      ${optPrintPowers(r)}
       <p><strong>PD:</strong> ${cell(r.pd_mm)} mm &nbsp; <strong>NPC:</strong> ${cell(r.npc)}
         ${(set.lenses || []).length ? `&nbsp; <strong>Lens:</strong> ${set.lenses.map(l => KSI.esc(l.name)).join(', ')}` : ''}</p>`;
     }).join('')}
     <p><strong>IOP:</strong> R ${cell(rx.iop?.right)} · L ${cell(rx.iop?.left)}</p>`);
 }
 
-/** Shared print window: the clinic header, the content, then the browser print dialog. */
-function optPrintWindow(title, content) {
-  const win = window.open('', '_blank');
+/**
+ * Shared print window: the clinic header, the content, then the browser print dialog.
+ * `win`: a window already opened on the click, when the content had to be fetched first.
+ */
+function optPrintWindow(title, content, win = window.open('', '_blank')) {
   if (!win) {
     showToast('Pop-up blocked', 'Allow pop-ups for this site to print.', 'error');
     return;
@@ -955,24 +982,112 @@ function optRenderCompleted() {
 }
 
 // ─── External customer ────────────────────────────────────────────────────
-// Someone who is not a patient buys a frame, lenses or both; the bill goes to the cashier.
+// Someone who is not a patient: their prescription is recorded and printed, and/or they buy a
+// frame, lenses or both, whose bill goes to the cashier. An order made here keeps the prescription.
 
 async function optOpenExternal() {
   OPT.options = null;
   await optOptions();
+  document.querySelectorAll('#opt-ext-form select[data-custom]').forEach(select => { select.innerHTML = clSelectOptions(OPT.options.va_values); });
+  document.getElementById('opt-ext-on').max = uiToday();
   optResetExternal();
+  optLoadExternalRx();
+}
+
+const optExternalForm = () => document.getElementById('opt-ext-form');
+const optExternalValues = () => clCollect(optExternalForm());
+/** Anything written under Prescription (its date alone is not a prescription). */
+const optHasExternalRx = v => Object.values(v.refraction).some(x => x !== null) || !!v.prescribed_by || !!v.remarks;
+const optExternalChanged = () => JSON.stringify(optExternalValues()) !== OPT.extSaved;
+
+function optExternalPower(input) {
+  input.value = clFormat(input.value.trim(), 'dioptre');
 }
 
 function optResetExternal() {
-  const form = document.getElementById('opt-ext-form');
-  form.reset();
-  KSI.clearFieldErrors(form);
   optFrameOptions('opt-ext-frame', 'No frame');
   document.getElementById('opt-ext-lenses').innerHTML = (OPT.options.lenses || []).map(l => `<label class="finding-cb">
       <input type="checkbox" value="${l.id}" onchange="optExternalTotal()">
       <span class="finding-cb-label">${KSI.esc(l.name)} — ${optMoney(l.unit_price)}</span></label>`).join('')
     || '<div class="muted-note">No lenses on the price list.</div>';
+  optFillExternal(null);
   optExternalTotal();
+}
+
+/** Shows a saved prescription on the form, or an empty form. */
+function optFillExternal(rx) {
+  const form = optExternalForm();
+  KSI.clearFieldErrors(form);
+  OPT.extRx = rx;
+  clFill(form, rx
+    ? { ...rx.patient, name: rx.patient.full_name, refraction: rx.final, prescribed_by: rx.prescribed_by, prescribed_on: rx.prescribed_on, remarks: rx.remarks }
+    : { prescribed_on: uiToday() });
+  OPT.extSaved = rx ? JSON.stringify(optExternalValues()) : '';
+  const locked = !!rx && !rx.can_edit;
+  document.querySelectorAll('#opt-ext-rx input, #opt-ext-rx select, #opt-ext-rx textarea').forEach(el => { el.disabled = locked; });
+  document.getElementById('opt-ext-save').style.display = locked ? 'none' : '';
+  const state = document.getElementById('opt-ext-state');
+  state.style.display = rx ? '' : 'none';
+  state.textContent = rx ? `${rx.rx_no} is open.${locked ? ' Spectacles are already being made from it, so it cannot be changed.' : ''} Press Clear to start another.` : '';
+}
+
+/** Saves what is on the form when it is new or changed; returns the prescription. */
+async function optKeepExternalRx() {
+  if (OPT.extRx && !optExternalChanged()) return OPT.extRx;
+  const values = optExternalValues();
+  const { prescription } = OPT.extRx
+    ? await KSI.put(`optical/external-prescriptions/${OPT.extRx.external_rx_id}`, { ...values, row_version: OPT.extRx.row_version })
+    : await KSI.post('optical/external-prescriptions', values);
+  optFillExternal(prescription);
+  OPT.extPage = 1;
+  optLoadExternalRx();
+  return prescription;
+}
+
+async function optSaveExternalRx(button, print = false) {
+  const form = optExternalForm();
+  KSI.clearFieldErrors(form);
+  const win = print ? optOpenPrintWindow() : null;
+  if (print && !win) return;
+  await admBusy(button, async () => {
+    try {
+      const rx = await optKeepExternalRx();
+      showToast('Prescription saved', `${rx.rx_no} for ${rx.patient.full_name}`, 'success');
+      if (print) await optPrintExternalRx(rx.external_rx_id, win);
+    } catch (error) {
+      win?.close();
+      KSI.reportError(error, form, 'Could not save the prescription');
+    }
+  });
+}
+
+/** Opened on the click itself, or the browser would block it as a pop-up. */
+function optOpenPrintWindow() {
+  const win = window.open('', '_blank');
+  if (!win) showToast('Pop-up blocked', 'Allow pop-ups for this site to print.', 'error');
+  return win;
+}
+
+async function optPrintExternalRx(id, win = optOpenPrintWindow()) {
+  if (!win) return;
+  try {
+    const { prescription: rx } = await KSI.post(`optical/external-prescriptions/${id}/print`);
+    const by = rx.prescribed_by || rx.recorded_by;
+    optPrintWindow(`Prescription ${rx.rx_no}`, `
+      <h1>Spectacle Prescription</h1>
+      <table class="facts">
+        <tr><th>Name</th><td>${KSI.esc(rx.patient.full_name)}</td><th>Number</th><td>${KSI.esc(rx.rx_no)}</td></tr>
+        <tr><th>Age / Gender</th><td>${rx.patient.age == null ? '—' : `${rx.patient.age} yrs`} · ${rx.patient.gender ? KSI.esc(uiLabel('gender', rx.patient.gender)) : '—'}</td><th>Date</th><td>${uiDate(rx.prescribed_on)}</td></tr>
+        <tr><th>Prescribed by</th><td>${KSI.esc(by)}</td><th>Customer no.</th><td>${KSI.esc(rx.patient.reg_no)}</td></tr>
+      </table>
+      ${optPrintPowers(rx.final)}
+      <p><strong>PD:</strong> ${optPrintCell(rx.final.pd_mm)} mm &nbsp; <strong>NPC:</strong> ${optPrintCell(rx.final.npc)}</p>
+      ${rx.remarks ? `<p style="white-space:pre-wrap"><strong>Remarks:</strong> ${KSI.esc(rx.remarks)}</p>` : ''}
+      <p style="margin-top:36px">Optician: ${KSI.esc(rx.recorded_by)} &nbsp;&nbsp; Signature: ______________________________</p>`, win);
+  } catch (error) {
+    win.close();
+    KSI.reportError(error, null, 'Could not print the prescription');
+  }
 }
 
 function optExternalChoice() {
@@ -996,16 +1111,19 @@ function optExternalTotal() {
 }
 
 async function optSubmitExternal(button) {
-  const form = document.getElementById('opt-ext-form');
+  const form = optExternalForm();
   KSI.clearFieldErrors(form);
-  const value = id => document.getElementById(id).value.trim();
   const { frame, lenses } = optExternalChoice();
+  if (!frame && !lenses.length) {
+    showToast('Nothing chosen', 'Choose a frame or at least one lens.', 'error');
+    return;
+  }
   await admBusy(button, async () => {
     try {
-      const { order } = await KSI.post('optical/external', {
-        name: value('opt-ext-name'), phone: value('opt-ext-phone'), gender: value('opt-ext-gender') || null,
-        age: value('opt-ext-age') || null, frame_id: frame?.id || null, lens_ids: lenses.map(l => l.id),
-      });
+      const values = optExternalValues();
+      const rx = OPT.extRx || optHasExternalRx(values) ? await optKeepExternalRx() : null;
+      const customer = rx ? { external_rx_id: rx.external_rx_id } : { name: values.name, phone: values.phone, gender: values.gender, age: values.age };
+      const { order } = await KSI.post('optical/external', { ...customer, frame_id: frame?.id || null, lens_ids: lenses.map(l => l.id) });
       showToast('Bill raised', `${order.order_no} for ${order.patient.full_name} — ${optMoney(order.total_amount)} at the cashier.`, 'success');
       OPT.options = null;
       showModule('opt-active');
@@ -1013,6 +1131,54 @@ async function optSubmitExternal(button) {
       KSI.reportError(error, form, 'Could not raise the bill');
     }
   });
+}
+
+// ── Saved prescriptions of external customers ──
+
+const optExternalSearch = uiDebounce(() => { OPT.extPage = 1; optLoadExternalRx(); }, 300);
+
+async function optLoadExternalRx() {
+  const request = OPT.extRequest = (OPT.extRequest || 0) + 1;
+  try {
+    const data = await KSI.get('optical/external-prescriptions', { search: document.getElementById('opt-ext-search').value.trim(), page: OPT.extPage });
+    if (request !== OPT.extRequest) return;
+    OPT.extList = data.prescriptions;
+    if (!data.prescriptions.length) uiTableMessage('opt-ext-tbody', 7, 'No prescriptions found.');
+    else {
+      document.getElementById('opt-ext-tbody').innerHTML = data.prescriptions.map(rx => `<tr>
+        <td><div style="font-weight:600">${KSI.esc(rx.rx_no)}</div></td>
+        <td><div style="font-weight:600">${KSI.esc(rx.patient.full_name)}</div><div class="muted-note">${KSI.esc(rx.patient.reg_no)}</div></td>
+        <td>${KSI.esc(rx.patient.phone || '—')}</td>
+        <td>${uiDate(rx.prescribed_on)}</td>
+        <td>${KSI.esc(rx.prescribed_by || rx.recorded_by)}</td>
+        <td>${rx.orders ? KSI.esc(rx.orders) : '<span class="muted-note">None</span>'}</td>
+        <td><div class="row-actions">
+          <button class="action-btn action-view" type="button" onclick="optViewExternalRx(${rx.external_rx_id})">View</button>
+          <button class="action-btn action-view" type="button" onclick="optPrintExternalRx(${rx.external_rx_id})">Print</button>
+          <button class="action-btn action-edit" type="button" onclick="optUseExternalRx(${rx.external_rx_id})">${rx.can_edit ? 'Edit / order' : 'Order again'}</button>
+        </div></td>
+      </tr>`).join('');
+    }
+    document.getElementById('opt-ext-count').textContent = uiCountText(data.page, data.per_page, data.total, 'prescriptions');
+    uiPagination('opt-ext-pagination', data.page, data.per_page, data.total, page => { OPT.extPage = page; optLoadExternalRx(); });
+  } catch (error) {
+    if (request === OPT.extRequest) uiTableMessage('opt-ext-tbody', 7, error.message);
+  }
+}
+
+function optViewExternalRx(id) {
+  optShowRx(OPT.extList.find(rx => rx.external_rx_id === id));
+}
+
+/** Opens a saved prescription on the form, to correct it or to make spectacles from it. */
+async function optUseExternalRx(id) {
+  try {
+    const { prescription } = await KSI.get(`optical/external-prescriptions/${id}`);
+    optFillExternal(prescription);
+    document.getElementById('opt-ext-state').scrollIntoView({ block: 'center' });
+  } catch (error) {
+    KSI.reportError(error, null, 'Could not open the prescription');
+  }
 }
 
 // ─── Frames ───────────────────────────────────────────────────────────────

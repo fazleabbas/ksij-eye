@@ -81,6 +81,8 @@ and the web server's whitelist keeps this whole folder unreachable from a browse
 | `client-requests-surgery-review-browser.mjs` | The same on screen: the review date offered in Post-Op and in the doctor's Follow-Up box, Reception, Settings |
 | `cataract-form.mjs` | 29 December requests, step 4: the MOH Cataract Form, filled in from the records, one per operated eye, encrypted, open after discharge, who may read and write, the hospital ID setting |
 | `cataract-form-browser.mjs` | The same on screen: opened from Pre-Op, Post-Op and its list, saved, printed filled in and blank |
+| `external-prescription.mjs` | 29 December requests, step 5: spectacle prescriptions of external customers (recorded, corrected, printed, ordered, encrypted, permissions), and K1–K7 in Optometry's vision list only |
+| `external-prescription-browser.mjs` | The same on screen: the External Customer form, its list, the print, the order, K1–K7 at Optometry and not Triage |
 | `backup.mjs` | Automatic backups: encrypted, copied to each place, opened only with the recovery password, restored into an empty database and compared; missing drive, failed dump, damaged file, retention |
 | `smoke-modules.mjs` | Opens every screen and fails on any script error |
 

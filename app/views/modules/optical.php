@@ -205,29 +205,69 @@
         </div>
       </div>
       <div class="section-padding" style="padding-top:0">
-        <div class="clinical-grid">
-          <form class="card" id="opt-ext-form" novalidate onsubmit="event.preventDefault()">
+        <form class="clinical-grid" id="opt-ext-form" novalidate autocomplete="off" onsubmit="event.preventDefault()">
+          <div class="card" id="opt-ext-rx" style="padding:16px">
             <div class="card-head"><div class="card-title">Customer</div></div>
-            <div class="muted-note" style="margin-bottom:10px">For someone buying spectacles who is not registered as a patient.</div>
-            <div class="form-group" data-field="name">
+            <div class="muted-note" style="margin-bottom:10px">For someone who is not registered as a patient.</div>
+            <div class="alert alert-info" id="opt-ext-state" style="display:none"></div>
+            <div class="form-group">
               <label class="form-label" for="opt-ext-name">Name <span class="required">*</span></label>
-              <input class="form-input" id="opt-ext-name" maxlength="160">
+              <input class="form-input" id="opt-ext-name" data-field="name" maxlength="160">
             </div>
             <div class="form-grid">
-              <div class="form-group" data-field="phone">
+              <div class="form-group">
                 <label class="form-label" for="opt-ext-phone">Phone <span class="required">*</span></label>
-                <input class="form-input" id="opt-ext-phone" maxlength="20" placeholder="255712345678">
+                <input class="form-input" id="opt-ext-phone" data-field="phone" maxlength="20" placeholder="255712345678">
               </div>
-              <div class="form-group" data-field="gender">
+              <div class="form-group">
                 <label class="form-label" for="opt-ext-gender">Gender</label>
-                <select class="form-select" id="opt-ext-gender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option></select>
+                <select class="form-select" id="opt-ext-gender" data-field="gender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option></select>
               </div>
             </div>
-            <div class="form-group" data-field="age">
+            <div class="form-group">
               <label class="form-label" for="opt-ext-age">Age</label>
-              <input type="number" class="form-input" id="opt-ext-age" min="0" max="120">
+              <input type="number" class="form-input" id="opt-ext-age" data-field="age" min="0" max="120">
             </div>
-            <div class="card-head" style="margin-top:8px"><div class="card-title">What they are buying</div></div>
+            <div class="card-head" style="margin-top:8px"><div class="card-title">Prescription <span class="muted-note">(leave empty if there is none)</span></div></div>
+            <div class="table-wrap">
+              <table class="refr-table">
+                <thead><tr><th>Measurement</th><th>Right Eye (OD)</th><th>Left Eye (OS)</th></tr></thead>
+                <tbody>
+                    <tr><td>SPH</td><td><input class="refr-input" inputmode="decimal" data-field="refraction.sph_right" placeholder="+0.00" aria-label="SPH right" data-format="dioptre" onblur="optExternalPower(this)"></td><td><input class="refr-input" inputmode="decimal" data-field="refraction.sph_left" placeholder="+0.00" aria-label="SPH left" data-format="dioptre" onblur="optExternalPower(this)"></td></tr>
+                    <tr><td>CYL</td><td><input class="refr-input" inputmode="decimal" data-field="refraction.cyl_right" placeholder="-0.00" aria-label="CYL right" data-format="dioptre" onblur="optExternalPower(this)"></td><td><input class="refr-input" inputmode="decimal" data-field="refraction.cyl_left" placeholder="-0.00" aria-label="CYL left" data-format="dioptre" onblur="optExternalPower(this)"></td></tr>
+                    <tr><td>AXIS</td><td><input class="refr-input" inputmode="decimal" data-field="refraction.axis_right" placeholder="°" aria-label="AXIS right"></td><td><input class="refr-input" inputmode="decimal" data-field="refraction.axis_left" placeholder="°" aria-label="AXIS left"></td></tr>
+                    <tr><td>Corrected VA</td><td><select class="refr-input" data-field="refraction.cva_right" data-custom="20" aria-label="Corrected VA right"></select></td><td><select class="refr-input" data-field="refraction.cva_left" data-custom="20" aria-label="Corrected VA left"></select></td></tr>
+                    <tr><td>ADD</td><td><input class="refr-input" inputmode="decimal" data-field="refraction.add_right" placeholder="+0.00" aria-label="ADD right" data-format="dioptre" onblur="optExternalPower(this)"></td><td><input class="refr-input" inputmode="decimal" data-field="refraction.add_left" placeholder="+0.00" aria-label="ADD left" data-format="dioptre" onblur="optExternalPower(this)"></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="refr-below" style="margin-bottom:12px">
+              <div class="refr-field form-group" style="margin:0"><label>PD (mm)</label><input inputmode="decimal" data-field="refraction.pd_mm" placeholder="63"></div>
+              <div class="refr-field form-group" style="margin:0"><label>NPC</label><input maxlength="20" data-field="refraction.npc" placeholder="5/7 cm"></div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="opt-ext-by">Prescribed by</label>
+                <input class="form-input" id="opt-ext-by" data-field="prescribed_by" maxlength="160" placeholder="You, unless brought from elsewhere">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="opt-ext-on">Date of prescription</label>
+                <input type="date" class="form-input" id="opt-ext-on" data-field="prescribed_on">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="opt-ext-remarks">Remarks</label>
+              <textarea class="form-input" id="opt-ext-remarks" data-field="remarks" rows="2" maxlength="500" placeholder="e.g. lens type, reading only"></textarea>
+            </div>
+            <div class="modal-footer" style="padding:12px 0 0">
+              <button class="btn btn-secondary" type="button" onclick="optResetExternal()">Clear</button>
+              <button class="btn btn-secondary" type="button" onclick="optSaveExternalRx(this, true)">Save and print</button>
+              <button class="btn btn-primary" type="button" id="opt-ext-save" onclick="optSaveExternalRx(this)">Save prescription</button>
+            </div>
+          </div>
+          <div class="card" style="padding:16px">
+            <div class="card-head"><div class="card-title">What they are buying</div></div>
+            <div class="muted-note" style="margin-bottom:10px">Only if they are also buying spectacles here.</div>
             <div class="form-group" data-field="frame_id">
               <label class="form-label" for="opt-ext-frame">Frame</label>
               <select class="form-select" id="opt-ext-frame" onchange="optExternalTotal()"></select>
@@ -236,17 +276,30 @@
               <label class="form-label">Lenses</label>
               <div id="opt-ext-lenses" class="findings-grid"></div>
             </div>
-          </form>
-          <div class="card">
-            <div class="card-head"><div class="card-title">Total</div></div>
+            <div class="card-head" style="margin-top:8px"><div class="card-title">Total</div></div>
             <div id="opt-ext-summary"></div>
             <div class="alert alert-info" style="margin-top:12px">The bill goes to the cashier. Lenses are ordered from the supplier as usual;
               a frame on its own is ready to hand over as soon as it is paid.</div>
             <div class="modal-footer" style="padding:16px 0 0">
-              <button class="btn btn-secondary" type="button" onclick="optResetExternal()">Clear</button>
               <button class="btn btn-primary" type="button" onclick="optSubmitExternal(this)">Raise the bill</button>
             </div>
           </div>
+        </form>
+        <div class="card" style="margin-top:14px">
+          <div class="card-head" style="padding:16px 16px 0"><div class="card-title">Prescriptions of external customers</div></div>
+          <div class="filters-bar">
+            <div class="search-wrap">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" class="search-input" id="opt-ext-search" placeholder="Name, phone, EXT or ERX number…" oninput="optExternalSearch()" maxlength="80">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Number</th><th>Customer</th><th>Phone</th><th>Date</th><th>Prescribed by</th><th>Order</th><th>Actions</th></tr></thead>
+              <tbody id="opt-ext-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span class="table-count" id="opt-ext-count"></span><div class="pagination" id="opt-ext-pagination"></div></div>
         </div>
       </div>
     </div>

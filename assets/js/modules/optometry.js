@@ -212,7 +212,7 @@ const OPTO_FORM = {
       const input = key => `oninput="OPTO_FORM.setExtra(${i}, '${key}', this.value.trim())"`;
       const cell = (key, placeholder) => key.startsWith('cva')
         ? `<select class="refr-input" data-custom="20" data-field="${field(key)}" onchange="OPTO_FORM.setExtra(${i}, '${key}', this.value)"${dis}>
-            <option value="">—</option>${[...opts.va_values, ...(x.refraction[key] && !opts.va_values.includes(x.refraction[key]) ? [x.refraction[key]] : [])].map(v => `<option${x.refraction[key] === v ? ' selected' : ''}>${KSI.esc(v)}</option>`).join('')}</select>`
+            <option value="">—</option>${[...opts.va_values_optometry, ...(x.refraction[key] && !opts.va_values_optometry.includes(x.refraction[key]) ? [x.refraction[key]] : [])].map(v => `<option${x.refraction[key] === v ? ' selected' : ''}>${KSI.esc(v)}</option>`).join('')}</select>`
         : `<input class="refr-input" inputmode="decimal" data-field="${field(key)}" placeholder="${placeholder}" value="${KSI.esc(value(x, key))}" ${input(key)}${dis}>`;
       return `<div class="vitals-card">
         <div class="vitals-card-title" style="display:flex;align-items:center;gap:10px">

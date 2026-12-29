@@ -109,7 +109,7 @@ async function nuSave(button) {
         : await KSI.post('nursing/interactions', { ...body, patient_id: NU.patient.id });
       NU.entries = [interaction, ...NU.entries.filter(e => e.id !== interaction.id)].sort((a, b) => b.created_at.localeCompare(a.created_at));
       NU.editing = null;
-      showToast('Saved', KSI.esc(NU.patient.full_name), 'success');
+      showToast('Saved', NU.patient.full_name, 'success');
       nuRenderPanel();
       nuLoad();
     } catch (error) {

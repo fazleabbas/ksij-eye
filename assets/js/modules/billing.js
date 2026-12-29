@@ -200,7 +200,7 @@ async function pcConfirm() {
     try {
       const { bill } = await KSI.post(`patients/${patient.id}/${PATIENT_CHARGES[kind].path}`, { visit_id: visitId });
       closeModal('modal-patient-charge');
-      showToast('Bill sent to the cashier', `${KSI.esc(patient.full_name)} · ${KSI.esc(bill.bill_no)} · TZS ${KSI.fmtMoney(bill.amount)}`, 'success');
+      showToast('Bill sent to the cashier', `${patient.full_name} · ${bill.bill_no} · TZS ${KSI.fmtMoney(bill.amount)}`, 'success');
       if (kind === 'lost_card') ptOpenPatient(patient.id, 'bills');
     } catch (error) {
       showToast('Bill not sent', error.message, 'error');

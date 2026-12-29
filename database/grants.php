@@ -65,6 +65,7 @@ return [
 
     // Optical
     'optical_orders'              => ['SELECT', 'INSERT', 'UPDATE'],
+    'optical_external_prescriptions' => ['SELECT', 'INSERT', 'UPDATE'],
     'optical_order_items'         => ['SELECT', 'INSERT', 'DELETE'],
     'optical_lens_changes'        => ['SELECT', 'INSERT'],
     'operation_templates'         => ['SELECT', 'INSERT', 'UPDATE'],
@@ -76,7 +77,7 @@ return [
 
     // Pharmacy
     'pharmacy_stock'              => ['SELECT', 'INSERT', 'UPDATE'],
-    'pharmacy_walkins'            => ['SELECT', 'INSERT'],
+    'pharmacy_walkins'            => ['SELECT', 'INSERT', 'UPDATE'],
     'pharmacy_orders'             => ['SELECT', 'INSERT', 'UPDATE'],
     'pharmacy_order_items'        => ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
     'pharmacy_dispensings'        => ['SELECT', 'INSERT'],

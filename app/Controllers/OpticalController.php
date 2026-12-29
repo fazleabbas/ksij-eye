@@ -10,6 +10,7 @@ use App\Core\Format;
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Validator;
+use App\Services\ClinicalService;
 use App\Services\FrameService;
 use App\Services\OpticalService;
 use App\Services\SponsorInvoiceService;
@@ -17,6 +18,9 @@ use App\Services\SponsorInvoiceService;
 /** Optical room: incoming prescriptions, active orders, dispensing and completed orders. */
 final class OpticalController
 {
+    public const PHONE = '/^\+?[0-9 ]{9,20}$/';
+    public const PHONE_MESSAGE = 'Enter a valid phone number, e.g. 255712345678.';
+
     public function options(): array
     {
         return [
@@ -30,6 +34,7 @@ final class OpticalController
                 "SELECT label FROM lookup_values WHERE list_code = 'discount_type' AND value = :v", ['v' => SponsorInvoiceService::DISCOUNT_TYPE]
             ) ?: SponsorInvoiceService::DISCOUNT_TYPE),
             'sponsors' => SponsorInvoiceService::sponsors(),
+            'va_values' => ClinicalService::VA_VALUES,
             'frames' => FrameService::list(),
             'lenses' => OpticalService::lensItems(),
             'frame_prices' => [
@@ -106,22 +111,24 @@ final class OpticalController
 
     // ─── External sale and frame change ──────────────────────────────────
 
-    /** Someone who is not a patient buys spectacles; the bill goes to the cashier. */
+    /** Someone who is not a patient buys spectacles, with or without a recorded prescription; the bill goes to the cashier. */
     public function storeExternal(Request $request): array
     {
         $ctx = Auth::require();
         $body = $request->all();
-        $v = Validator::make($body)
-            ->string('name', true, 160, 2)
-            ->string('phone', true, 20, 9, '/^\+?[0-9 ]{9,20}$/', message: 'Enter a valid phone number, e.g. 255712345678.')
-            ->enum('gender', ['male', 'female'], false)
-            ->int('age', false, 0, 120)
-            ->int('frame_id', false, 1)
-            ->validate();
+        $rules = Validator::make($body)->int('frame_id', false, 1)->int('external_rx_id', false, 1);
+        $hasRx = !empty($body['external_rx_id']);
+        if (!$hasRx) {
+            $rules->string('name', true, 160, 2)
+                ->string('phone', true, 20, 9, self::PHONE, message: self::PHONE_MESSAGE)
+                ->enum('gender', ['male', 'female'], false)
+                ->int('age', false, 0, 120);
+        }
+        $v = $rules->validate();
         $lensIds = array_values(array_filter(array_map('intval', is_array($body['lens_ids'] ?? null) ? $body['lens_ids'] : [])));
         $order = OpticalService::createExternal(
-            ['name' => $v['name'], 'phone' => $v['phone'], 'gender' => $v['gender'] ?? null, 'age' => $v['age'] ?? null],
-            $v['frame_id'] ?? null, $lensIds, $ctx
+            $hasRx ? null : ['name' => $v['name'], 'phone' => $v['phone'], 'gender' => $v['gender'] ?? null, 'age' => $v['age'] ?? null],
+            $v['frame_id'] ?? null, $lensIds, $hasRx ? (int) $v['external_rx_id'] : null, $ctx
         );
         Audit::log('optical', 'optical.external_sale',
             "External spectacle sale {$order['order_no']} — bill {$order['bill']['bill_no']}", 'optical_order', $order['order_no']);

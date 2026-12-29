@@ -26,7 +26,7 @@ final class OpticalService
 
     private const ORDER_SELECT = "SELECT o.id, o.order_no, o.order_type, o.status, o.total_amount, o.supplier_id, o.supplier_order_date, o.supplier_ref,
                 o.lens_received_date, o.ready_date, o.dispensed_at, o.cancelled_at, o.row_version, o.created_at,
-                o.patient_id, o.walkin_id, o.visit_id, o.assessment_id, o.bill_id, o.original_order_id, o.old_frame, o.change_reason_enc,
+                o.patient_id, o.walkin_id, o.visit_id, o.assessment_id, o.external_rx_id, o.bill_id, o.original_order_id, o.old_frame, o.change_reason_enc,
                 orig.order_no AS original_order_no,
                 sup.label AS supplier,
                 v.visit_no, v.is_fast_track AS visit_fast_track,
@@ -240,7 +240,11 @@ final class OpticalService
         $row = self::find($id);
         $order = self::present($row);
         $order['items'] = self::items($id);
-        $order['prescription'] = $row['assessment_id'] === null ? null : self::prescription((int) $row['assessment_id']);
+        $order['prescription'] = match (true) {
+            $row['assessment_id'] !== null => self::prescription((int) $row['assessment_id']),
+            $row['external_rx_id'] !== null => ExternalPrescriptionService::show((int) $row['external_rx_id']),
+            default => null,
+        };
         $order['change_reason'] = Crypto::decrypt($row['change_reason_enc'], 'optical_orders.change_reason');
         $order['lens_changes'] = self::lensChanges($id);
         $order['lens_change_blocked'] = self::lensChangeBlocked($row, $order['bill']);
@@ -348,13 +352,13 @@ final class OpticalService
         }
         $key = Format::localDateKey();
         $orderId = Database::insert(
-            'INSERT INTO optical_orders (order_no, order_type, patient_id, walkin_id, visit_id, assessment_id, original_order_id, old_frame,
+            'INSERT INTO optical_orders (order_no, order_type, patient_id, walkin_id, visit_id, assessment_id, external_rx_id, original_order_id, old_frame,
                                          change_reason_enc, status, total_amount, created_at, created_by)
-             VALUES (:no, :type, :patient, :walkin, :visit, :assessment, :original, :old, :reason, :status, :total, UTC_TIMESTAMP(3), :by)',
+             VALUES (:no, :type, :patient, :walkin, :visit, :assessment, :rx, :original, :old, :reason, :status, :total, UTC_TIMESTAMP(3), :by)',
             [
                 'no' => sprintf('OPT-%s-%03d', $key, Sequence::next("optical:$key")), 'type' => $type,
                 'patient' => $owner['patient_id'], 'walkin' => $owner['walkin_id'], 'visit' => $owner['visit_id'],
-                'assessment' => $owner['assessment_id'], 'original' => $extra['original_order_id'] ?? null,
+                'assessment' => $owner['assessment_id'], 'rx' => $extra['external_rx_id'] ?? null, 'original' => $extra['original_order_id'] ?? null,
                 'old' => $extra['old_frame'] ?? null,
                 'reason' => Crypto::encrypt($extra['change_reason'] ?? null, 'optical_orders.change_reason'),
                 'status' => 'ordered', 'total' => round(array_sum(array_column($lines, 'unit_price')), 2), 'by' => $ctx->userId,
@@ -379,10 +383,13 @@ final class OpticalService
         return $orderId;
     }
 
-    /** Someone who is not a patient buys a frame, lenses, or both. */
-    public static function createExternal(array $customer, ?int $frameId, array $lensIds, AuthContext $ctx): array
+    /**
+     * Someone who is not a patient buys a frame, lenses, or both. With a recorded prescription the
+     * customer is the one on it; otherwise $customer is registered as a walk-in.
+     */
+    public static function createExternal(?array $customer, ?int $frameId, array $lensIds, ?int $externalRxId, AuthContext $ctx): array
     {
-        return Database::transaction(function () use ($customer, $frameId, $lensIds, $ctx): array {
+        return Database::transaction(function () use ($customer, $frameId, $lensIds, $externalRxId, $ctx): array {
             $frames = $frameId === null ? [] : [['frame' => FrameService::assertAvailable($frameId)]];
             $lenses = [];
             foreach (array_unique($lensIds) as $lensId) {
@@ -390,9 +397,10 @@ final class OpticalService
                     ?? throw HttpException::validation(['lens_ids' => 'A lens is no longer on the price list.']);
                 $lenses[] = ['price_item_id' => (int) $item['id'], 'name' => $item['name'], 'unit_price' => (float) $item['unit_price']];
             }
-            $walkinId = PharmacyService::createWalkin($customer, $ctx->userId);
+            $walkinId = $externalRxId === null ? PharmacyService::createWalkin($customer, $ctx->userId)
+                : (int) ExternalPrescriptionService::lock($externalRxId)['walkin_id'];
             $orderId = self::raiseOrder('external', ['patient_id' => null, 'walkin_id' => $walkinId, 'visit_id' => null, 'assessment_id' => null],
-                $lenses, $frames, [], 'Spectacles (external)', $ctx);
+                $lenses, $frames, ['external_rx_id' => $externalRxId], 'Spectacles (external)', $ctx);
             self::refreshStatus($orderId, $ctx->userId);
             return self::present(self::find($orderId));
         });
